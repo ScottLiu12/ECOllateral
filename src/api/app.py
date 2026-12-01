@@ -15,6 +15,15 @@ from src.rules.thermodynamic import CoolingType
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
+WATERSHED_NAMES = {
+    "02070007": "Shenandoah",
+    "02070008": "Middle Potomac-Catoctin (Loudoun)",
+    "02070009": "Monocacy",
+    "02070010": "Middle Potomac-Anacostia-Occoquan",
+    "02070011": "Lower Potomac",
+    "02080104": "Upper Rappahannock",
+}
+
 
 class ForecastRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -75,11 +84,62 @@ class ForecastResponse(BaseModel):
     warnings: list[str]
 
 
+class MonthlyCondition(BaseModel):
+    month: int
+    dry_bulb_c: float
+    wet_bulb_c: float
+    historical_streamflow_mgd: float
+    pdsi: float
+
+
+class WatershedSummary(BaseModel):
+    huc8: str
+    name: str
+    latitude: float
+    longitude: float
+    data_kind: str
+    source_period_start: str
+    source_period_end: str
+    available_months: list[int]
+    monthly_conditions: list[MonthlyCondition]
+
+
 @dataclass
 class ForecastResources:
     model: ForecastModel
     environment: EnvironmentData
     permits: PermitStore
+
+
+def list_watersheds(environment: EnvironmentData) -> list[WatershedSummary]:
+    summaries: list[WatershedSummary] = []
+    records = environment.records.sort_values(["huc8", "month"])
+    for huc8, group in records.groupby("huc8", sort=True):
+        first = group.iloc[0]
+        conditions = [
+            MonthlyCondition(
+                month=int(row.month),
+                dry_bulb_c=float(row.dry_bulb_c),
+                wet_bulb_c=float(row.wet_bulb_c),
+                historical_streamflow_mgd=float(row.historical_streamflow_mgd),
+                pdsi=float(row.pdsi) if pd.notna(row.pdsi) else 0.0,
+            )
+            for row in group.itertuples(index=False)
+        ]
+        summaries.append(
+            WatershedSummary(
+                huc8=str(huc8),
+                name=WATERSHED_NAMES.get(str(huc8), f"HUC8 {huc8}"),
+                latitude=float(first["latitude"]),
+                longitude=float(first["longitude"]),
+                data_kind=str(first["data_kind"]),
+                source_period_start=str(first["source_period_start"]),
+                source_period_end=str(first["source_period_end"]),
+                available_months=[item.month for item in conditions],
+                monthly_conditions=conditions,
+            )
+        )
+    return summaries
 
 
 def forecast(request: ForecastRequest, resources: ForecastResources) -> ForecastResponse:
@@ -156,6 +216,23 @@ def create_app(
         return {
             "status": "ready" if available else "unconfigured",
             "model_data_kind": available.model.data_kind if available else None,
+        }
+
+    @application.get("/watersheds", response_model=list[WatershedSummary])
+    def watersheds_endpoint() -> list[WatershedSummary]:
+        available = getattr(application.state, "resources", None)
+        if available is None:
+            raise HTTPException(503, "Train a model and ingest environment data before forecasting")
+        return list_watersheds(available.environment)
+
+    @application.get("/benchmark")
+    def benchmark_endpoint() -> dict:
+        available = getattr(application.state, "resources", None)
+        if available is None:
+            raise HTTPException(503, "Train a model and ingest environment data before forecasting")
+        return {
+            "model_data_kind": available.model.data_kind,
+            "benchmark": available.model.benchmark,
         }
 
     @application.post("/forecast", response_model=ForecastResponse)
