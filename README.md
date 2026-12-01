@@ -64,7 +64,7 @@ until model and environmental artifacts exist; missing permit context is reporte
 `src/client/forecast.ts` exports `forecastFacility` and `ForecastError` for browsers
 and modern Node runtimes.
 
-## Observed data
+## Observed data:
 
 Choose representative USGS and NOAA stations and a NOAA climate division. A HUC8
 is not a climate division. Environmental downloads do not provide the facility's
