@@ -104,6 +104,33 @@ class WatershedSummary(BaseModel):
     monthly_conditions: list[MonthlyCondition]
 
 
+class SeasonalForecastRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    facility_mw: float = Field(ge=0, le=10_000, description="Installed IT capacity, MW")
+    cooling_type: CoolingType
+    huc8: str = Field(pattern=r"^[0-9]{8}$")
+
+
+class SeasonalMonthPoint(BaseModel):
+    month: int
+    predicted_mgd: float
+    raw_mgd: float
+    interval90_min_mgd: float
+    interval90_max_mgd: float
+    max_bound_mgd: float
+    dry_bulb_c: float
+    historical_streamflow_mgd: float
+    pdsi: float
+
+
+class SeasonalForecastResponse(BaseModel):
+    huc8: str
+    cooling_type: CoolingType
+    facility_mw: float
+    months: list[SeasonalMonthPoint]
+
+
 @dataclass
 class ForecastResources:
     model: ForecastModel
@@ -140,6 +167,37 @@ def list_watersheds(environment: EnvironmentData) -> list[WatershedSummary]:
             )
         )
     return summaries
+
+
+def seasonal_profile(
+    request: SeasonalForecastRequest, resources: ForecastResources
+) -> SeasonalForecastResponse:
+    rows = resources.environment.records[resources.environment.records.huc8 == request.huc8]
+    if rows.empty:
+        raise ValueError("no environmental snapshot for this watershed")
+    rows = rows.sort_values("month").copy()
+    rows["facility_mw"] = request.facility_mw
+    predictions = resources.model.predict(rows, request.cooling_type)
+    points = [
+        SeasonalMonthPoint(
+            month=int(row.month),
+            predicted_mgd=prediction.predicted_mgd,
+            raw_mgd=prediction.raw_mgd,
+            interval90_min_mgd=prediction.interval90_min_mgd,
+            interval90_max_mgd=prediction.interval90_max_mgd,
+            max_bound_mgd=prediction.bounds.max_mgd,
+            dry_bulb_c=float(row.dry_bulb_c),
+            historical_streamflow_mgd=float(row.historical_streamflow_mgd),
+            pdsi=float(row.pdsi) if pd.notna(row.pdsi) else 0.0,
+        )
+        for row, prediction in zip(rows.itertuples(index=False), predictions, strict=True)
+    ]
+    return SeasonalForecastResponse(
+        huc8=request.huc8,
+        cooling_type=request.cooling_type,
+        facility_mw=request.facility_mw,
+        months=points,
+    )
 
 
 def forecast(request: ForecastRequest, resources: ForecastResources) -> ForecastResponse:
@@ -234,6 +292,16 @@ def create_app(
             "model_data_kind": available.model.data_kind,
             "benchmark": available.model.benchmark,
         }
+
+    @application.post("/forecast/seasonal", response_model=SeasonalForecastResponse)
+    def seasonal_endpoint(request: SeasonalForecastRequest) -> SeasonalForecastResponse:
+        available = getattr(application.state, "resources", None)
+        if available is None:
+            raise HTTPException(503, "Train a model and ingest environment data before forecasting")
+        try:
+            return seasonal_profile(request, available)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
 
     @application.post("/forecast", response_model=ForecastResponse)
     def forecast_endpoint(request: ForecastRequest) -> ForecastResponse:
