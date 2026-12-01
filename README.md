@@ -11,7 +11,7 @@ A small web interface is served directly by FastAPI alongside a TypeScript fetch
 there is no hosted AI service.
 [Data contracts](docs/data-contracts.md) describe inputs, units, and splits.
 
-## Setup and checks
+## Setup and checks:
 
 Python 3.11 or newer is supported. From the repository root:
 
@@ -29,7 +29,7 @@ On systems with Make, activate the environment or set `PYTHON=.venv/Scripts/pyth
 `make lint`, `make test`, `make run`, and `make ingest ARGS="..."` wrap these commands.
 GitHub Actions runs Python checks and TypeScript checking.
 
-## Offline demo and API
+## Offline demo and API:
 
 ```powershell
 .venv\Scripts\python -m src.cli demo
@@ -67,7 +67,7 @@ until model and environmental artifacts exist; missing permit context is reporte
 `src/client/forecast.ts` exports `forecastFacility` and `ForecastError` for browsers
 and modern Node runtimes.
 
-## Observed data
+## Observed data:
 
 Choose representative USGS and NOAA stations and a NOAA climate division. A HUC8
 is not a climate division. Environmental downloads do not provide the facility's
@@ -97,7 +97,7 @@ no evaporative assistance. These are screening assumptions, not universal ASHRAE
 limits. See [implementation notes](docs/implementation-notes.md) for reasoning and
 references, and [validation results](docs/validation-results.md) for recorded evidence.
 
-## Missingness experiment
+## Missingness experiment:
 
 ```powershell
 .venv\Scripts\python -m src.cli sensitivity `
@@ -115,7 +115,7 @@ readings. Seeded repeats report variance and central 90% change bands against a
 Set `ECOLLATERAL_RESEARCH_DIR` and `ECOLLATERAL_TARGET_STATION` for observed inputs
 and a trusted model. Tables, plots, and executed notebooks go into ignored data folders.
 
-## Regional assessment and course materials
+## Regional assessment and course materials:
 
 The [Friday evaluation packet](docs/evaluation/friday-plan.md) contains a scoped
 claim, 20 specified behavior cases, a results sheet, and a proposed measured-data
