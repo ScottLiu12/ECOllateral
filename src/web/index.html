@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ECOllateral — Regional Cooling-Water Explorer</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <h1>ECOllateral</h1>
+          <span class="subtitle">Regional cooling-water screening &amp; permit grounding</span>
+        </div>
+        <div class="topbar-meta">
+          <span id="status-badge" class="badge badge-neutral">Connecting...</span>
+          <a class="docs-link" href="/docs" target="_blank" rel="noreferrer">API Docs</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+      <section class="panel controls-panel" aria-label="Scenario controls">
+        <div class="control-group">
+          <label for="watershed-select">Watershed (HUC8)</label>
+          <select id="watershed-select"></select>
+        </div>
+
+        <div class="control-group">
+          <label for="mw-range">
+            Facility IT Capacity: <strong id="mw-display">40 MW</strong>
+          </label>
+          <div class="range-row">
+            <input id="mw-range" type="range" min="1" max="200" step="1" value="40" />
+            <input id="mw-number" type="number" min="0" max="10000" step="1" value="40" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="month-select">Seasonal Target Month</label>
+          <select id="month-select">
+            <option value="1">January</option>
+            <option value="2">February</option>
+            <option value="3">March</option>
+            <option value="4">April</option>
+            <option value="5">May</option>
+            <option value="6">June</option>
+            <option value="7" selected>July</option>
+            <option value="8">August</option>
+            <option value="9">September</option>
+            <option value="10">October</option>
+            <option value="11">November</option>
+            <option value="12">December</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <span class="field-label">Cooling Technology</span>
+          <div class="segmented" id="cooling-group" role="group" aria-label="Cooling technology">
+            <button type="button" class="seg-btn active" data-cooling="cooling_tower">
+              Cooling Tower
+            </button>
+            <button type="button" class="seg-btn" data-cooling="direct_evaporative">
+              Direct Evap.
+            </button>
+            <button type="button" class="seg-btn" data-cooling="air_cooled">
+              Air Cooled
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="panel map-panel" aria-label="Regional water usage map">
+          <div class="panel-header">
+            <div>
+              <h2>Watershed Water-Use Map</h2>
+              <p class="panel-note" id="map-note">
+                Click a station marker to inspect its forecast, or click anywhere within 50 km of a station.
+              </p>
+            </div>
+            <div class="map-legend" aria-label="Consumption scale">
+              <span class="legend-item"><i class="dot dot-low"></i>&lt; 0.12 MGD</span>
+              <span class="legend-item"><i class="dot dot-mid"></i>0.12–0.25</span>
+              <span class="legend-item"><i class="dot dot-high"></i>&gt; 0.25 MGD</span>
+            </div>
+          </div>
+          <div id="map" class="map-canvas"></div>
+          <div class="map-footer">
+            <span id="coord-readout" class="mono">Selected: HUC8 —</span>
+            <span id="env-readout" class="mono">Temp: — | Streamflow: — | PDSI: —</span>
+          </div>
+        </section>
+
+        <section class="outputs-column" aria-label="Model outputs">
+          <div class="panel headline-panel">
+            <div class="panel-header">
+              <h2>Predicted On-Site Cooling Consumption</h2>
+              <div id="provenance-badges" class="badge-row"></div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi">
+                <span class="kpi-label">Bounded Prediction</span>
+                <span class="kpi-value mono" id="kpi-mgd">—</span>
+                <span class="kpi-sub mono" id="kpi-gpd">— gal / day</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">90% Conformal Interval</span>
+                <span class="kpi-value mono" id="kpi-interval">—</span>
+                <span class="kpi-sub" id="kpi-interval-method">Split conformal</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Raw Model Output</span>
+                <span class="kpi-value mono" id="kpi-raw">—</span>
+                <span class="kpi-sub" id="kpi-clamp-note">Within physical limits</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Model &amp; Held-Out R²</span>
+                <span class="kpi-value mono" id="kpi-model">—</span>
+                <span class="kpi-sub mono" id="kpi-r2">R² —</span>
+              </div>
+            </div>
+
+            <div class="bounds-block">
+              <div class="bounds-header">
+                <span>Physical Thermodynamic Bounds</span>
+                <span class="mono" id="bounds-range">0.000 – 0.000 MGD</span>
+              </div>
+              <div class="bounds-track" id="bounds-track" aria-label="Prediction within thermodynamic bounds">
+                <div class="bounds-interval" id="bounds-interval"></div>
+                <div class="bounds-marker" id="bounds-marker"></div>
+              </div>
+              <div class="assumptions-grid" id="assumptions-grid"></div>
+            </div>
+          </div>
+
+          <div class="panel warnings-panel">
+            <div class="panel-header">
+              <h2>Data Provenance &amp; System Warnings</h2>
+              <span class="mono panel-note" id="source-period">Period: —</span>
+            </div>
+            <ul id="warnings-list" class="warnings-list"></ul>
+          </div>
+        </section>
+      </div>
+
+      <div class="charts-grid">
+        <section class="panel" aria-label="Seasonal consumption profile">
+          <div class="panel-header">
+            <div>
+              <h2>Seasonal Water Usage Profile</h2>
+              <p class="panel-note">Monthly median conditions with 90% prediction interval and physical ceiling</p>
+            </div>
+            <span class="mono panel-note" id="seasonal-caption">—</span>
+          </div>
+          <div id="seasonal-chart" class="chart-box"></div>
+        </section>
+
+        <section class="panel" aria-label="Cooling technology comparison">
+          <div class="panel-header">
+            <div>
+              <h2>Cooling Technology Comparison</h2>
+              <p class="panel-note">Same watershed, capacity, and month across cooling configurations</p>
+            </div>
+          </div>
+          <div id="comparison-chart" class="chart-box"></div>
+        </section>
+      </div>
+
+      <div class="bottom-grid">
+        <section class="panel" aria-label="Regulatory grounding">
+          <div class="panel-header">
+            <h2>Regulatory Grounding &amp; Permit Citations</h2>
+            <span id="citation-count" class="badge badge-neutral">0 citations</span>
+          </div>
+          <p id="risk-summary" class="risk-summary">Select a watershed to view permit grounding.</p>
+          <div id="citations-list" class="citations-list"></div>
+        </section>
+
+        <section class="panel" aria-label="Model benchmark">
+          <div class="panel-header">
+            <h2>Held-Out Model Benchmark</h2>
+            <span id="benchmark-kind" class="badge badge-neutral">—</span>
+          </div>
+          <div class="table-wrap">
+            <table class="benchmark-table">
+              <thead>
+                <tr>
+                  <th>Cooling Type</th>
+                  <th>Model</th>
+                  <th>MAE (MGD)</th>
+                  <th>RMSE (MGD)</th>
+                  <th>R²</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="benchmark-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      ECOllateral course prototype — estimates daily on-site cooling consumption only; not a municipal water-reserve or compliance decision tool.
+    </footer>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script src="/static/map.js"></script>
+    <script src="/static/charts.js"></script>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

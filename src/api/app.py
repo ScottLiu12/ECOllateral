@@ -6,6 +6,8 @@ from typing import Self
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from src.grounding.store import CitationResponse, PermitStore, generate_summary
@@ -14,6 +16,7 @@ from src.models.regression import ForecastModel
 from src.rules.thermodynamic import CoolingType
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+WEB_DIR = PROJECT_ROOT / "src" / "web"
 
 WATERSHED_NAMES = {
     "02070007": "Shenandoah",
@@ -267,6 +270,13 @@ def create_app(
         yield
 
     application = FastAPI(title="ECOllateral", version="0.1.0", lifespan=lifespan)
+
+    if WEB_DIR.exists():
+        application.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+        @application.get("/", include_in_schema=False)
+        def index() -> FileResponse:
+            return FileResponse(WEB_DIR / "index.html")
 
     @application.get("/health")
     def health() -> dict:
