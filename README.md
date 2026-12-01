@@ -10,7 +10,7 @@ The project uses Python, FastAPI, pandas, RandomForest/XGBoost, and word matchin
 A small TypeScript fetch client is included; there is no frontend or hosted AI service.
 [Data contracts](docs/data-contracts.md) describe inputs, units, and splits.
 
-## Setup and checks
+## Setup and checks:
 
 Python 3.11 or newer is supported. From the repository root:
 
@@ -28,7 +28,7 @@ On systems with Make, activate the environment or set `PYTHON=.venv/Scripts/pyth
 `make lint`, `make test`, `make run`, and `make ingest ARGS="..."` wrap these commands.
 GitHub Actions runs Python checks and TypeScript checking.
 
-## Offline demo and API
+## Offline demo and API:
 
 ```powershell
 .venv\Scripts\python -m src.cli demo
@@ -94,7 +94,7 @@ no evaporative assistance. These are screening assumptions, not universal ASHRAE
 limits. See [implementation notes](docs/implementation-notes.md) for reasoning and
 references, and [validation results](docs/validation-results.md) for recorded evidence.
 
-## Missingness experiment
+## Missingness experiment:
 
 ```powershell
 .venv\Scripts\python -m src.cli sensitivity `
@@ -112,7 +112,7 @@ readings. Seeded repeats report variance and central 90% change bands against a
 Set `ECOLLATERAL_RESEARCH_DIR` and `ECOLLATERAL_TARGET_STATION` for observed inputs
 and a trusted model. Tables, plots, and executed notebooks go into ignored data folders.
 
-## Regional assessment and course materials
+## Regional assessment and course materials:
 
 The broader goal is to assess development's effects on seasonal water reserves and
 watershed conditions for planners, researchers, and utilities. That requires measured
