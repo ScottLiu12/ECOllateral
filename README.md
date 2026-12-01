@@ -7,7 +7,8 @@ location-matched permit quotations. It does not yet calculate municipal reserves
 validated ecosystem stress score.
 
 The project uses Python, FastAPI, pandas, RandomForest/XGBoost, and word matching for permits.
-A small TypeScript fetch client is included; there is no frontend or hosted AI service.
+A small web interface is served directly by FastAPI alongside a TypeScript fetch client;
+there is no hosted AI service.
 [Data contracts](docs/data-contracts.md) describe inputs, units, and splits.
 
 ## Setup and checks
@@ -36,9 +37,11 @@ $env:ECOLLATERAL_DATA_DIR = (Resolve-Path data/processed/demo).Path
 .venv\Scripts\python -m uvicorn src.api.app:app --reload
 ```
 
-The demo uses synthetic station readings and water-use targets, plus a fictional
-permit. Forecasts label these sources. No API keys are needed.
-See [interactive API documentation](http://127.0.0.1:8000/docs), or send:
+The demo uses synthetic station readings and water-use targets, plus fictional
+permits across six regional watersheds. Forecasts label these sources. No API keys are needed.
+Open [the web explorer](http://127.0.0.1:8000/) for the interactive map, seasonal profile,
+cooling comparison, and permit citations, see [interactive API documentation](http://127.0.0.1:8000/docs),
+or send:
 
 ```powershell
 $request = @{
@@ -113,6 +116,20 @@ Set `ECOLLATERAL_RESEARCH_DIR` and `ECOLLATERAL_TARGET_STATION` for observed inp
 and a trusted model. Tables, plots, and executed notebooks go into ignored data folders.
 
 ## Regional assessment and course materials
+
+The [Friday evaluation packet](docs/evaluation/friday-plan.md) contains a scoped
+claim, 20 specified behavior cases, a results sheet, and a proposed measured-data
+evaluation protocol. The [A3 review](docs/a3/README-a3.md) records the November 29
+execution: 20/20 behavior cases passed, structured adversarial tests, a 50-repeat
+missingness study, risks and boundaries, and a draft system card. Training now
+separates selection and interval calibration with chronological 60/15/10/15 dates.
+Measured real-facility accuracy remains unverified.
+
+The A3 evidence includes 31 days of real July 2024 USGS/NOAA environmental data
+and an observed-input forecast for HUC 02070008. Consumption labels remain
+synthetic; the response preserves that distinction and warns about extrapolation.
+Run `.venv/Scripts/python -m scripts.evaluate_a3` to reproduce the evaluation.
+See the A3 README for the observed ingestion command and offline evidence setup.
 
 The broader goal is to assess development's effects on seasonal water reserves and
 watershed conditions for planners, researchers, and utilities. That requires measured

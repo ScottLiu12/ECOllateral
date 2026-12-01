@@ -52,11 +52,66 @@ export interface ForecastResponse {
   warnings: string[];
 }
 
+export interface MonthlyCondition {
+  month: number;
+  dry_bulb_c: number;
+  wet_bulb_c: number;
+  historical_streamflow_mgd: number;
+  pdsi: number;
+}
+
+export interface WatershedSummary {
+  huc8: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  data_kind: "observed" | "synthetic";
+  source_period_start: string;
+  source_period_end: string;
+  available_months: number[];
+  monthly_conditions: MonthlyCondition[];
+}
+
+export interface SeasonalForecastRequest {
+  facility_mw: number;
+  cooling_type: CoolingType;
+  huc8: string;
+}
+
+export interface SeasonalMonthPoint {
+  month: number;
+  predicted_mgd: number;
+  raw_mgd: number;
+  interval90_min_mgd: number;
+  interval90_max_mgd: number;
+  max_bound_mgd: number;
+  dry_bulb_c: number;
+  historical_streamflow_mgd: number;
+  pdsi: number;
+}
+
+export interface SeasonalForecastResponse {
+  huc8: string;
+  cooling_type: CoolingType;
+  facility_mw: number;
+  months: SeasonalMonthPoint[];
+}
+
 export class ForecastError extends Error {
   constructor(public readonly status: number, public readonly detail: unknown) {
     super(`ECOllateral forecast failed (${status})`);
     this.name = "ForecastError";
   }
+}
+
+async function parseJsonOrThrow<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    const detail: unknown = response.headers.get("content-type")?.includes("application/json")
+      ? await response.json()
+      : await response.text();
+    throw new ForecastError(response.status, detail);
+  }
+  return response.json() as Promise<T>;
 }
 
 export async function forecastFacility(
@@ -70,11 +125,29 @@ export async function forecastFacility(
     body: JSON.stringify(request),
     signal: signal ?? null,
   });
-  if (!response.ok) {
-    const detail: unknown = response.headers.get("content-type")?.includes("application/json")
-      ? await response.json()
-      : await response.text();
-    throw new ForecastError(response.status, detail);
-  }
-  return response.json() as Promise<ForecastResponse>;
+  return parseJsonOrThrow<ForecastResponse>(response);
+}
+
+export async function listWatersheds(
+  baseUrl: string,
+  signal?: AbortSignal,
+): Promise<WatershedSummary[]> {
+  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/watersheds`, {
+    signal: signal ?? null,
+  });
+  return parseJsonOrThrow<WatershedSummary[]>(response);
+}
+
+export async function forecastSeasonal(
+  baseUrl: string,
+  request: SeasonalForecastRequest,
+  signal?: AbortSignal,
+): Promise<SeasonalForecastResponse> {
+  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/forecast/seasonal`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal: signal ?? null,
+  });
+  return parseJsonOrThrow<SeasonalForecastResponse>(response);
 }
