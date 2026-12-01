@@ -88,6 +88,119 @@ def hydrology_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return stations, coordinates, features
 
 
+DEMO_WATERSHEDS = (
+    {
+        "huc8": "02070010",
+        "latitude": 38.9,
+        "longitude": -77.1,
+        "dry_offset": 0.0,
+        "wet_offset": 0.0,
+        "flow_scale": 1.0,
+        "pdsi_offset": 0.0,
+    },
+    {
+        "huc8": "02070008",
+        "latitude": 39.0438,
+        "longitude": -77.4874,
+        "dry_offset": 1.1,
+        "wet_offset": 0.8,
+        "flow_scale": 0.72,
+        "pdsi_offset": -0.7,
+    },
+    {
+        "huc8": "02070009",
+        "latitude": 39.4143,
+        "longitude": -77.4105,
+        "dry_offset": -0.8,
+        "wet_offset": -0.6,
+        "flow_scale": 0.85,
+        "pdsi_offset": 0.3,
+    },
+    {
+        "huc8": "02070011",
+        "latitude": 38.4812,
+        "longitude": -77.0154,
+        "dry_offset": 0.7,
+        "wet_offset": 1.1,
+        "flow_scale": 1.45,
+        "pdsi_offset": 0.4,
+    },
+    {
+        "huc8": "02080104",
+        "latitude": 38.3032,
+        "longitude": -77.4605,
+        "dry_offset": 1.4,
+        "wet_offset": 1.0,
+        "flow_scale": 0.58,
+        "pdsi_offset": -1.1,
+    },
+    {
+        "huc8": "02070007",
+        "latitude": 38.9182,
+        "longitude": -78.1944,
+        "dry_offset": -1.5,
+        "wet_offset": -1.2,
+        "flow_scale": 0.65,
+        "pdsi_offset": -0.2,
+    },
+)
+
+
+def _demo_permits() -> list[PermitSection]:
+    return [
+        PermitSection(
+            document_id="demo-permit",
+            title="Fictional municipal cooling-water permit",
+            section="IV.B",
+            text="Example only: cooling-water withdrawals require monthly "
+            "reporting to the municipal utility. This text is not an actual permit or water cap.",
+            source_url="https://example.org/ecollateral-demo-permit",
+            huc8=("02070010",),
+            is_example=True,
+        ),
+        PermitSection(
+            document_id="demo-loudoun-permit",
+            title="Fictional Loudoun corridor cooling allocation notice",
+            section="2.4",
+            text="Example only: evaporative cooling tower operators above 0.15 MGD must file "
+            "seasonal drought contingency plans and monthly withdrawal logs.",
+            source_url="https://example.org/ecollateral-loudoun-example",
+            huc8=("02070008",),
+            is_example=True,
+        ),
+        PermitSection(
+            document_id="demo-monocacy-permit",
+            title="Fictional Monocacy basin surface-water guidance",
+            section="III.A",
+            text="Example only: industrial cooling allocations are reviewed annually against "
+            "summer low-flow thresholds in the watershed.",
+            source_url="https://example.org/ecollateral-monocacy-example",
+            huc8=("02070009",),
+            is_example=True,
+        ),
+        PermitSection(
+            document_id="demo-lower-potomac-permit",
+            title="Fictional Lower Potomac industrial intake note",
+            section="5.1",
+            text="Example only: cooling water intakes must meter daily consumptive losses "
+            "separately from returned blowdown discharge.",
+            source_url="https://example.org/ecollateral-lower-potomac-example",
+            huc8=("02070011",),
+            is_example=True,
+        ),
+        PermitSection(
+            document_id="demo-rappahannock-permit",
+            title="Fictional Rappahannock drought-watch advisory",
+            section="1.3",
+            text="Example only: when watershed PDSI drops below -2.0, evaporative cooling "
+            "facilities receive voluntary conservation notices from the regional authority.",
+            source_url="https://example.org/ecollateral-rappahannock-example",
+            huc8=("02080104",),
+            is_example=True,
+        ),
+    ]
+
+
 def create_demo(directory: Path) -> None:
     import json
 
@@ -107,27 +220,27 @@ def create_demo(directory: Path) -> None:
     stations.rename_axis("date").to_csv(directory / "stations.csv")
     coordinates.rename_axis("station_id").to_csv(directory / "coordinates.csv")
     features.rename_axis("date").to_csv(directory / "daily_features.csv")
-    environment = (
+    base_environment = (
         features.groupby("month")[["dry_bulb_c", "wet_bulb_c", "historical_streamflow_mgd", "pdsi"]]
         .median()
         .reset_index()
     )
-    environment["huc8"] = "02070010"
-    environment["latitude"], environment["longitude"] = 38.9, -77.1
-    environment["data_kind"] = "synthetic"
-    environment["source_period_start"], environment["source_period_end"] = (
-        "2023-01-01",
-        "2023-12-31",
-    )
-    environment.to_csv(directory / "environment.csv", index=False)
-    section = PermitSection(
-        document_id="demo-permit",
-        title="Fictional municipal cooling-water permit",
-        section="IV.B",
-        text="Example only: cooling-water withdrawals require monthly "
-        "reporting to the municipal utility. This text is not an actual permit or water cap.",
-        source_url="https://example.org/ecollateral-demo-permit",
-        huc8=("02070010",),
-        is_example=True,
-    )
-    PermitStore(chunk_section(section)).save(directory / "permits")
+    frames = []
+    for watershed in DEMO_WATERSHEDS:
+        frame = base_environment.copy()
+        frame["dry_bulb_c"] = frame["dry_bulb_c"] + watershed["dry_offset"]
+        frame["wet_bulb_c"] = frame["wet_bulb_c"] + watershed["wet_offset"]
+        frame["historical_streamflow_mgd"] = (
+            frame["historical_streamflow_mgd"] * watershed["flow_scale"]
+        )
+        frame["pdsi"] = np.clip(frame["pdsi"] + watershed["pdsi_offset"], -5.0, 4.0)
+        frame["huc8"] = watershed["huc8"]
+        frame["latitude"] = watershed["latitude"]
+        frame["longitude"] = watershed["longitude"]
+        frame["data_kind"] = "synthetic"
+        frame["source_period_start"] = "2023-01-01"
+        frame["source_period_end"] = "2023-12-31"
+        frames.append(frame)
+    pd.concat(frames, ignore_index=True).to_csv(directory / "environment.csv", index=False)
+    chunks = [chunk for section in _demo_permits() for chunk in chunk_section(section)]
+    PermitStore(chunks).save(directory / "permits")
