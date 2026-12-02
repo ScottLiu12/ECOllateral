@@ -13,161 +13,115 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <div class="page">
-      <header class="header">
-        <div>
+    <div class="app">
+      <header class="bar">
+        <div class="brand">
           <h1>ECOllateral</h1>
-          <p class="subtitle">Cooling-water demand, physical bounds, and permit grounding</p>
+          <span id="data-badge" class="tag">Synthetic demo</span>
         </div>
-        <span id="data-badge" class="pill">Synthetic demo</span>
-      </header>
 
-      <section class="controls" aria-label="Scenario controls">
-        <label class="field">
-          <span>Watershed</span>
-          <select id="watershed-select"></select>
-        </label>
+        <div class="controls" aria-label="Scenario controls">
+          <label class="ctrl">
+            <span>Size: <strong id="mw-label">40 MW</strong></span>
+            <input id="mw-slider" type="range" min="0" max="6" step="1" value="2" />
+          </label>
 
-        <label class="field">
-          <span>Capacity: <strong id="mw-label">40 MW</strong></span>
-          <input id="mw-slider" type="range" min="0" max="6" step="1" value="2" />
-        </label>
+          <label class="ctrl">
+            <span>Month</span>
+            <select id="month-select">
+              <option value="1">Jan</option>
+              <option value="2">Feb</option>
+              <option value="3">Mar</option>
+              <option value="4">Apr</option>
+              <option value="5">May</option>
+              <option value="6">Jun</option>
+              <option value="7" selected>Jul</option>
+              <option value="8">Aug</option>
+              <option value="9">Sep</option>
+              <option value="10">Oct</option>
+              <option value="11">Nov</option>
+              <option value="12">Dec</option>
+            </select>
+          </label>
 
-        <label class="field">
-          <span>Month</span>
-          <select id="month-select">
-            <option value="1">January</option>
-            <option value="2">February</option>
-            <option value="3">March</option>
-            <option value="4">April</option>
-            <option value="5">May</option>
-            <option value="6">June</option>
-            <option value="7" selected>July</option>
-            <option value="8">August</option>
-            <option value="9">September</option>
-            <option value="10">October</option>
-            <option value="11">November</option>
-            <option value="12">December</option>
-          </select>
-        </label>
-
-        <div class="field">
-          <span>Cooling Type</span>
           <div class="toggle" id="cooling-group" role="group" aria-label="Cooling type">
             <button type="button" class="active" data-cooling="cooling_tower">Tower</button>
             <button type="button" data-cooling="direct_evaporative">Direct Evap</button>
             <button type="button" data-cooling="air_cooled">Air Cooled</button>
           </div>
         </div>
-      </section>
+      </header>
 
       <p id="notice" class="notice hidden" role="alert"></p>
 
-      <div class="main-grid">
-        <section class="card map-card" aria-label="Watershed map">
-          <div class="card-head">
-            <h2>Watershed Map</h2>
-            <div class="legend">
-              <span><i class="dot low"></i>&lt;0.12</span>
-              <span><i class="dot mid"></i>0.12–0.25</span>
-              <span><i class="dot high"></i>&gt;0.25 MGD</span>
-            </div>
-          </div>
+      <main class="split">
+        <section class="map-wrap" aria-label="Regional water usage map">
           <div id="map" class="map"></div>
-          <p id="map-caption" class="caption mono">Click a marker or anywhere within 50 km.</p>
+          <div class="map-legend">
+            <span><i class="dot low"></i>&lt; 0.12 MGD</span>
+            <span><i class="dot mid"></i>0.12–0.25</span>
+            <span><i class="dot high"></i>&gt; 0.25 MGD</span>
+            <span class="hint">Click a watershed or within 50 km</span>
+          </div>
         </section>
 
-        <section class="card output-card" aria-label="Model forecast">
-          <div class="card-head">
-            <h2>Forecast Output</h2>
-            <span id="model-tag" class="mono muted">—</span>
+        <aside class="panel" aria-label="AI system outputs">
+          <div class="site-head">
+            <h2 id="site-name">—</h2>
+            <p id="site-meta" class="muted mono">—</p>
           </div>
 
-          <div class="headline">
-            <div id="mgd-value" class="big-number mono">—</div>
-            <div id="gpd-value" class="muted mono">— gal/day</div>
-          </div>
-
-          <div class="bounds">
-            <div class="bounds-labels">
-              <span>90% interval: <strong id="interval-text" class="mono">—</strong></span>
-              <span>Max bound: <strong id="bound-text" class="mono">—</strong></span>
+          <div class="result">
+            <div class="result-row">
+              <span id="mgd-value" class="big mono">—</span>
+              <span id="gpd-value" class="muted mono">— gal/day</span>
             </div>
-            <div class="track">
+            <p class="sub mono">
+              90% range: <strong id="interval-text">—</strong> · Physical limit:
+              <strong id="bound-text">—</strong>
+            </p>
+            <div class="track" aria-label="Usage within physical limit">
               <div id="track-interval" class="track-interval"></div>
               <div id="track-point" class="track-point"></div>
             </div>
           </div>
 
-          <dl class="facts">
-            <div>
-              <dt>Raw Model</dt>
-              <dd id="fact-raw" class="mono">—</dd>
+          <div class="block">
+            <div class="block-head">
+              <h3>Seasonal Usage (Jan–Dec)</h3>
+              <span id="seasonal-range" class="muted mono">—</span>
             </div>
-            <div>
-              <dt>Held-Out R²</dt>
-              <dd id="fact-r2" class="mono">—</dd>
-            </div>
-            <div>
-              <dt>Max Site WUE</dt>
-              <dd id="fact-wue" class="mono">—</dd>
-            </div>
-            <div>
-              <dt>Thermal Load</dt>
-              <dd id="fact-load" class="mono">—</dd>
-            </div>
-          </dl>
-
-          <div class="section-block">
-            <h3>Permit Grounding</h3>
-            <p id="risk-summary" class="summary">—</p>
-            <div id="citations"></div>
+            <div id="seasonal-chart"></div>
           </div>
 
-          <details class="section-block">
-            <summary id="warnings-toggle">Warnings &amp; assumptions</summary>
+          <div class="block">
+            <h3>Cooling Options</h3>
+            <div id="comparison-chart"></div>
+          </div>
+
+          <div class="block">
+            <h3>Permit Match</h3>
+            <div id="permit-box" class="permit"></div>
+          </div>
+
+          <details class="details">
+            <summary id="details-toggle">Model details &amp; warnings</summary>
+            <p id="model-line" class="muted mono"></p>
             <ul id="warnings-list" class="warnings"></ul>
-          </details>
-        </section>
-      </div>
-
-      <div class="bottom-grid">
-        <section class="card" aria-label="Seasonal water usage">
-          <div class="card-head">
-            <h2>Seasonal Profile</h2>
-            <span id="seasonal-meta" class="mono muted">—</span>
-          </div>
-          <div id="seasonal-chart" class="chart"></div>
-        </section>
-
-        <section class="card" aria-label="Cooling comparison and benchmark">
-          <div class="card-head">
-            <h2>Cooling Comparison</h2>
-            <span class="muted">Same site &amp; month</span>
-          </div>
-          <div id="comparison-chart"></div>
-
-          <details class="benchmark-details">
-            <summary>Held-out model benchmark (RF vs XGBoost)</summary>
             <table class="table">
               <thead>
                 <tr>
                   <th>Cooling</th>
                   <th>Model</th>
                   <th>MAE</th>
-                  <th>RMSE</th>
                   <th>R²</th>
                 </tr>
               </thead>
               <tbody id="benchmark-body"></tbody>
             </table>
           </details>
-        </section>
-      </div>
-
-      <footer class="footer">
-        Static demo built from ECOllateral model outputs — on-site cooling consumption only; not a municipal reserve or permit decision tool.
-      </footer>
+        </aside>
+      </main>
     </div>
 
     <script
