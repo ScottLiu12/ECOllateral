@@ -6,7 +6,6 @@ from typing import Self
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -271,13 +270,6 @@ def create_app(
 
     application = FastAPI(title="ECOllateral", version="0.1.0", lifespan=lifespan)
 
-    if WEB_DIR.exists():
-        application.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
-
-        @application.get("/", include_in_schema=False)
-        def index() -> FileResponse:
-            return FileResponse(WEB_DIR / "index.html")
-
     @application.get("/health")
     def health() -> dict:
         available = getattr(application.state, "resources", None)
@@ -322,6 +314,9 @@ def create_app(
             return forecast(request, available)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
+
+    if WEB_DIR.exists():
+        application.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
 
     return application
 

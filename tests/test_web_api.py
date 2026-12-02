@@ -38,8 +38,8 @@ def test_web_index_and_static_assets_are_served(web_resources):
         index = client.get("/")
         assert index.status_code == 200
         assert "ECOllateral" in index.text
-        for asset in ("styles.css", "map.js", "charts.js", "panels.js", "app.js"):
-            response = client.get(f"/static/{asset}")
+        for asset in ("styles.css", "demo-data.js", "app.js"):
+            response = client.get(f"/{asset}")
             assert response.status_code == 200, asset
 
 

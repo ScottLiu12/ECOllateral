@@ -39,9 +39,11 @@ $env:ECOLLATERAL_DATA_DIR = (Resolve-Path data/processed/demo).Path
 
 The demo uses synthetic station readings and water-use targets, plus fictional
 permits across six regional watersheds. Forecasts label these sources. No API keys are needed.
-Open [the web explorer](http://127.0.0.1:8000/) for the interactive map, seasonal profile,
-cooling comparison, and permit citations, see [interactive API documentation](http://127.0.0.1:8000/docs),
-or send:
+The web demo in `src/web/index.html` is fully static (no running API required) and can be
+opened directly in a browser or deployed to any static host. Regenerate its precomputed
+model bundle with `.venv\Scripts\python -m scripts.export_demo_data`.
+When running FastAPI locally, open [the web explorer](http://127.0.0.1:8000/) or
+[interactive API documentation](http://127.0.0.1:8000/docs), or send:
 
 ```powershell
 $request = @{
