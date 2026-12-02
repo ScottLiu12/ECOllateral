@@ -3,7 +3,6 @@
   const COOLING_TYPES = [
     { key: "cooling_tower", label: "Cooling Tower", color: "#0d736a" },
     { key: "direct_evaporative", label: "Direct Evaporative", color: "#2b8394" },
-    { key: "air_cooled", label: "Air Cooled", color: "#64748b" },
   ];
   const WARNING_TEXT = {
     historical_monthly_conditions_not_a_weather_forecast:
@@ -402,6 +401,7 @@
   function renderBenchmark() {
     const rows = [];
     for (const [cooling, info] of Object.entries(data.benchmark)) {
+      if (cooling === "air_cooled") continue;
       for (const [modelName, metrics] of Object.entries(info.candidates)) {
         const selected = modelName === info.selected;
         const tag = selected ? `<span class="model-selected-tag">Best</span>` : "";
