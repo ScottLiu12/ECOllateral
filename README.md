@@ -7,9 +7,22 @@ location-matched permit quotations. It does not yet calculate municipal reserves
 validated ecosystem stress score.
 
 The project uses Python, FastAPI, pandas, RandomForest/XGBoost, and word matching for permits.
-A small web interface is served directly by FastAPI alongside a TypeScript fetch client;
-there is no hosted AI service.
+A static web interface lives in `src/web/` alongside the FastAPI backend and TypeScript client;
+there is no hosted AI service or API key required.
 [Data contracts](docs/data-contracts.md) describe inputs, units, and splits.
+
+## Run the web demo locally
+
+The web interface is fully static and needs no backend server, virtual environment, or API keys:
+
+- **Direct file:** open `src/web/index.html` in your browser.
+- **Local server (recommended):** from the repository root, run:
+
+```powershell
+python -m http.server 8000 --directory src/web
+```
+
+Then open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Press `Ctrl+C` in the terminal to stop it.
 
 ## Setup and checks:
 
