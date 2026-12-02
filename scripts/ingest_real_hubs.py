@@ -62,8 +62,12 @@ def ingest_hubs(
     start: date = date(2024, 1, 1),
     end: date = date(2024, 12, 31),
     output_dir: Path = OBSERVED_DIR,
-    raw_dir: Path = RAW_DIR,
+    raw_dir: Path | None = None,
+    filename: str | None = None,
 ) -> Path:
+    year = start.year
+    raw_dir = raw_dir or (PROJECT_ROOT / "data" / "raw" / f"us-hubs-{year}")
+    filename = filename or f"environment_{year}.csv"
     output_dir.mkdir(parents=True, exist_ok=True)
     raw_dir.mkdir(parents=True, exist_ok=True)
     frames: list[pd.DataFrame] = []
@@ -85,17 +89,22 @@ def ingest_hubs(
             daily.to_csv(raw_dir / f"{huc8}_daily.csv", index=False)
             frames.append(monthly)
             print(
-                f"Ingested {hub['name']} ({huc8}): {len(monthly)} months, "
+                f"Ingested {year} {hub['name']} ({huc8}): {len(monthly)} months, "
                 f"median flow {monthly.historical_streamflow_mgd.median():.1f} MGD, "
                 f"temp {monthly.dry_bulb_c.min():.1f}..{monthly.dry_bulb_c.max():.1f} C"
             )
 
     combined = pd.concat(frames, ignore_index=True).sort_values(["huc8", "month"])
-    out_path = output_dir / "environment_2024.csv"
+    out_path = output_dir / filename
     combined.to_csv(out_path, index=False)
     print(f"Saved {len(combined)} observed monthly snapshots to {out_path}")
     return out_path
 
 
 if __name__ == "__main__":
-    ingest_hubs()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Ingest observed USGS/NOAA data for six U.S. hubs")
+    parser.add_argument("--year", type=int, default=2024)
+    args = parser.parse_args()
+    ingest_hubs(start=date(args.year, 1, 1), end=date(args.year, 12, 31))

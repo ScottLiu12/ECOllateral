@@ -15,6 +15,7 @@ from src.rules.thermodynamic import CoolingType
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REAL_HUBS_DIR = PROJECT_ROOT / "data" / "processed" / "us-hubs"
+OBSERVED_2025_CSV = PROJECT_ROOT / "data" / "observed" / "environment_2025.csv"
 DEMO_DIR = PROJECT_ROOT / "data" / "processed" / "demo"
 OUTPUT_PATH = PROJECT_ROOT / "src" / "web" / "demo-data.js"
 CAPACITY_STEPS_MW = (10, 25, 40, 60, 80, 100, 150)
@@ -86,6 +87,48 @@ def build_demo_bundle(data_dir: Path | None = None) -> dict:
                     }
                 forecasts[huc8][cooling_key][str(mw)] = monthly
 
+    actual_2025: dict[str, dict] = {}
+    if OBSERVED_2025_CSV.exists():
+        env_2025 = EnvironmentData.load(OBSERVED_2025_CSV)
+        resources_2025 = ForecastResources(
+            model=resources.model,
+            environment=env_2025,
+            permits=resources.permits,
+        )
+        watersheds_2025 = {
+            item.huc8: item.model_dump() for item in list_watersheds(resources_2025.environment)
+        }
+        for ws in watersheds:
+            huc8 = ws["huc8"]
+            ws25 = watersheds_2025.get(huc8)
+            if not ws25:
+                continue
+            cond_by_month = {c["month"]: c for c in ws25["monthly_conditions"]}
+            actual_2025[huc8] = {}
+            for cooling in (CoolingType.COOLING_TOWER, CoolingType.DIRECT_EVAPORATIVE):
+                cooling_key = cooling.value
+                actual_2025[huc8][cooling_key] = {}
+                for mw in CAPACITY_STEPS_MW:
+                    monthly_25: dict[str, dict] = {}
+                    for month in ws25["available_months"]:
+                        res25 = forecast(
+                            ForecastRequest(
+                                facility_mw=mw,
+                                cooling_type=cooling,
+                                huc8=huc8,
+                                seasonal_target=month,
+                            ),
+                            resources_2025,
+                        )
+                        c25 = cond_by_month[month]
+                        monthly_25[str(month)] = {
+                            "mgd": round(res25.predicted_collateral_stress_mgd, 6),
+                            "dry_bulb_c": round(c25["dry_bulb_c"], 2),
+                            "streamflow_mgd": round(c25["historical_streamflow_mgd"], 1),
+                            "pdsi": round(c25["pdsi"], 2),
+                        }
+                    actual_2025[huc8][cooling_key][str(mw)] = monthly_25
+
     benchmark_summary: dict[str, dict] = {}
     for cooling_key, info in resources.model.benchmark.items():
         candidates = {}
@@ -109,6 +152,7 @@ def build_demo_bundle(data_dir: Path | None = None) -> dict:
         "watersheds": watersheds,
         "permits": permits_by_huc,
         "forecasts": forecasts,
+        "actual_2025": actual_2025,
         "benchmark": benchmark_summary,
     }
 
@@ -124,10 +168,17 @@ def main() -> None:
         jan = bundle["forecasts"][huc]["cooling_tower"]["40"]["1"]["predicted_mgd"]
         jul = bundle["forecasts"][huc]["cooling_tower"]["40"]["7"]["predicted_mgd"]
         evap_jul = bundle["forecasts"][huc]["direct_evaporative"]["40"]["7"]["predicted_mgd"]
-        permits = len(bundle["permits"][huc])
+        a25 = bundle["actual_2025"].get(huc, {}).get("cooling_tower", {}).get("40", {})
+        hits = sum(
+            1
+            for m, pt in a25.items()
+            if bundle["forecasts"][huc]["cooling_tower"]["40"][m]["interval90_min_mgd"]
+            <= pt["mgd"]
+            <= bundle["forecasts"][huc]["cooling_tower"]["40"][m]["interval90_max_mgd"]
+        )
         print(
-            f"  {ws['name']} ({huc}): Jan={jan:.3f} MGD, Jul={jul:.3f} MGD, "
-            f"Jul Evap={evap_jul:.3f} MGD, permits={permits}"
+            f"  {ws['name']} ({huc}): Jan24={jan:.3f}, Jul24={jul:.3f}, "
+            f"JulEvap={evap_jul:.3f}, 2025-in-90%-band={hits}/{len(a25)}"
         )
 
 
