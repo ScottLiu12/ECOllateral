@@ -19,11 +19,16 @@ WEB_DIR = PROJECT_ROOT / "src" / "web"
 
 WATERSHED_NAMES = {
     "02070007": "Shenandoah",
-    "02070008": "Middle Potomac-Catoctin (Loudoun)",
+    "02070008": "Northern Virginia — Potomac (Loudoun)",
     "02070009": "Monocacy",
     "02070010": "Middle Potomac-Anacostia-Occoquan",
     "02070011": "Lower Potomac",
     "02080104": "Upper Rappahannock",
+    "05060001": "Central Ohio — Upper Scioto (Columbus)",
+    "07100008": "Central Iowa — Des Moines",
+    "12030102": "Dallas-Fort Worth — Trinity, TX",
+    "15060106": "Phoenix Metro — Lower Salt, AZ",
+    "17070105": "Mid-Columbia — The Dalles, OR",
 }
 
 
@@ -102,6 +107,9 @@ class WatershedSummary(BaseModel):
     data_kind: str
     source_period_start: str
     source_period_end: str
+    flow_station_id: str = ""
+    noaa_station_id: str = ""
+    climate_division: str = ""
     available_months: list[int]
     monthly_conditions: list[MonthlyCondition]
 
@@ -164,6 +172,15 @@ def list_watersheds(environment: EnvironmentData) -> list[WatershedSummary]:
                 data_kind=str(first["data_kind"]),
                 source_period_start=str(first["source_period_start"]),
                 source_period_end=str(first["source_period_end"]),
+                flow_station_id=""
+                if "flow_station_id" not in first or pd.isna(first["flow_station_id"])
+                else str(first["flow_station_id"]),
+                noaa_station_id=""
+                if "noaa_station_id" not in first or pd.isna(first["noaa_station_id"])
+                else str(first["noaa_station_id"]),
+                climate_division=""
+                if "climate_division" not in first or pd.isna(first["climate_division"])
+                else str(first["climate_division"]).zfill(4),
                 available_months=[item.month for item in conditions],
                 monthly_conditions=conditions,
             )
