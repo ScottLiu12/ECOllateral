@@ -20,6 +20,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REAL_HUBS_DIR = PROJECT_ROOT / "data" / "processed" / "us-hubs"
 BACKTEST_2023_CSV = PROJECT_ROOT / "data" / "observed" / "wue_backtest_2023.csv"
 HISTORY_2019_2023_CSV = PROJECT_ROOT / "data" / "observed" / "wue_history_2019_2023.csv"
+OBSERVED_2025_CSV = PROJECT_ROOT / "data" / "observed" / "environment_2025.csv"
+OBSERVED_2026_CSV = PROJECT_ROOT / "data" / "observed" / "environment_2026.csv"
 DEMO_DIR = PROJECT_ROOT / "data" / "processed" / "demo"
 OUTPUT_PATH = PROJECT_ROOT / "src" / "web" / "demo-data.js"
 CAPACITY_STEPS_MW = (10, 25, 40, 60, 80, 100, 150)
@@ -111,6 +113,20 @@ def _build_future_trends(
         return {}, {}
 
     hist_df = pd.read_csv(history_path, dtype={"huc8": str})
+    obs_env_by_year: dict[int, dict[tuple[str, int], dict]] = {}
+    for yr, csv_path in ((2025, OBSERVED_2025_CSV), (2026, OBSERVED_2026_CSV)):
+        if csv_path.exists():
+            df_yr = pd.read_csv(csv_path, dtype={"huc8": str})
+            obs_env_by_year[yr] = {
+                (str(r.huc8), int(r.month)): {
+                    "dry_bulb_c": float(r.dry_bulb_c),
+                    "wet_bulb_c": float(r.wet_bulb_c),
+                    "historical_streamflow_mgd": float(r.historical_streamflow_mgd),
+                    "pdsi": float(r.pdsi) if pd.notna(r.pdsi) else 0.0,
+                }
+                for r in df_yr.itertuples(index=False)
+            }
+
     trends_meta: dict[str, dict] = {}
     future_series: dict[str, dict] = {}
 
@@ -221,6 +237,28 @@ def _build_future_trends(
                         [round(pred.predicted_mgd, 4), round(lo, 4), round(hi, 4)]
                     )
 
+                obs_feature_rows = []
+                obs_keys: list[tuple[int, int]] = []
+                for yr, lookup in obs_env_by_year.items():
+                    for month in ws["available_months"]:
+                        row_env = lookup.get((huc8, month))
+                        if row_env is None:
+                            continue
+                        obs_feature_rows.append(
+                            {
+                                "facility_mw": float(mw),
+                                **row_env,
+                                "month": month,
+                            }
+                        )
+                        obs_keys.append((month, yr))
+
+                obs_by_month: dict[int, dict[str, float]] = {m: {} for m in ws["available_months"]}
+                if obs_feature_rows:
+                    obs_preds = resources.model.predict(pd.DataFrame(obs_feature_rows), cooling)
+                    for (month, yr), pred in zip(obs_keys, obs_preds, strict=True):
+                        obs_by_month[month][str(yr)] = round(pred.predicted_mgd, 4)
+
                 monthly_out: dict[str, dict] = {}
                 for month in ws["available_months"]:
                     hist_vals: list[float] = []
@@ -238,6 +276,7 @@ def _build_future_trends(
                     monthly_out[str(month)] = {
                         "hist": hist_vals,
                         "proj": proj_by_month[month],
+                        "obs": obs_by_month[month],
                     }
                 future_series[huc8][cooling_key][str(mw)] = monthly_out
 

@@ -58,6 +58,49 @@ REAL_HUBS = (
 )
 
 
+OPEN_METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+
+
+def _fetch_open_meteo_daily(
+    client: httpx.Client,
+    latitude: float,
+    longitude: float,
+    start: date,
+    end: date,
+    station_label: str,
+) -> pd.DataFrame:
+    response = client.get(
+        OPEN_METEO_ARCHIVE_URL,
+        params={
+            "latitude": latitude,
+            "longitude": longitude,
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "daily": "temperature_2m_mean,wet_bulb_temperature_2m_mean",
+            "timezone": "UTC",
+        },
+    )
+    response.raise_for_status()
+    daily = response.json().get("daily", {})
+    dates = daily.get("time", [])
+    dry = daily.get("temperature_2m_mean", [])
+    wet = daily.get("wet_bulb_temperature_2m_mean", [])
+    rows = []
+    for d_str, t_dry, t_wet in zip(dates, dry, wet, strict=True):
+        if t_dry is None or t_wet is None:
+            continue
+        rows.append(
+            {
+                "date": pd.Timestamp(d_str),
+                "station_id": station_label,
+                "dry_bulb_c": float(t_dry),
+                "wet_bulb_c": min(float(t_wet), float(t_dry)),
+                "precipitation_mm": float("nan"),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def ingest_hubs(
     start: date = date(2024, 1, 1),
     end: date = date(2024, 12, 31),
@@ -78,6 +121,26 @@ def ingest_hubs(
             station = hub["flow_station"]
             water = fetch_huc_observations(client, huc8, start, end, station_ids=(station,))
             weather = fetch_daily_weather(client, hub["noaa_station"], start, end)
+            # Fill months where NOAA GSOD has not yet published using Open-Meteo ERA5 reanalysis.
+            flow_rows = water[(water.station_id == station) & (water.parameter_code == "00060")]
+            if not flow_rows.empty:
+                lat = float(flow_rows.iloc[0].latitude)
+                lon = float(flow_rows.iloc[0].longitude)
+                existing_dates = set(weather["date"]) if not weather.empty else set()
+                if len(existing_dates) < (end - start).days - 15:
+                    era5 = _fetch_open_meteo_daily(
+                        client, lat, lon, start, end, f"ERA5-{hub['noaa_station']}"
+                    )
+                    if not era5.empty:
+                        if weather.empty:
+                            weather = era5
+                        else:
+                            missing_era5 = era5[~era5["date"].isin(existing_dates)]
+                            weather = (
+                                pd.concat([weather, missing_era5], ignore_index=True)
+                                .sort_values("date")
+                                .reset_index(drop=True)
+                            )
             pdsi = fetch_pdsi(client, hub["climate_division"], start, end)
 
             prefix = raw_dir / f"{huc8}_{start}_{end}"
@@ -106,5 +169,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Ingest observed USGS/NOAA data for six U.S. hubs")
     parser.add_argument("--year", type=int, default=2024)
+    parser.add_argument("--end-date", type=date.fromisoformat, default=None)
     args = parser.parse_args()
-    ingest_hubs(start=date(args.year, 1, 1), end=date(args.year, 12, 31))
+    end_dt = args.end_date or date(args.year, 12, 31)
+    ingest_hubs(start=date(args.year, 1, 1), end=end_dt)
