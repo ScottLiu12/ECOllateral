@@ -251,15 +251,18 @@
 
   function renderSeasonalChart(mw) {
     const ws = data.watersheds.find((item) => item.huc8 === state.huc8);
-    const points = ws.available_months.map((m) => ({
-      month: m,
-      ...getForecast(state.huc8, state.cooling, mw, m),
-    }));
+    const actualMap =
+      (data.actual_2025 &&
+        data.actual_2025[state.huc8] &&
+        data.actual_2025[state.huc8][state.cooling] &&
+        data.actual_2025[state.huc8][state.cooling][String(mw)]) ||
+      {};
 
-    const vals = points.map((p) => p.predicted_mgd);
-    const lo = Math.min(...vals);
-    const hi = Math.max(...vals);
-    el("seasonal-range").textContent = `${lo.toFixed(3)}–${hi.toFixed(3)} MGD`;
+    const points = ws.available_months.map((m) => {
+      const fc = getForecast(state.huc8, state.cooling, mw, m);
+      const act = actualMap[String(m)] || null;
+      return { month: m, ...fc, actual25: act };
+    });
 
     const width = 420;
     const height = 118;
@@ -267,8 +270,14 @@
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
-    const minY = Math.max(0, Math.min(...points.map((p) => p.interval90_min_mgd)) * 0.88);
-    const maxY = Math.max(minY + 0.02, Math.max(...points.map((p) => p.interval90_max_mgd)) * 1.08);
+    const allMins = points.flatMap((p) =>
+      p.actual25 ? [p.interval90_min_mgd, p.actual25.mgd] : [p.interval90_min_mgd]
+    );
+    const allMaxs = points.flatMap((p) =>
+      p.actual25 ? [p.interval90_max_mgd, p.actual25.mgd] : [p.interval90_max_mgd]
+    );
+    const minY = Math.max(0, Math.min(...allMins) * 0.88);
+    const maxY = Math.max(minY + 0.02, Math.max(...allMaxs) * 1.08);
 
     const x = (i) => pad.left + (i / Math.max(1, points.length - 1)) * plotW;
     const y = (v) => pad.top + plotH - ((v - minY) / (maxY - minY)) * plotH;
@@ -285,6 +294,22 @@
     const line = points.map((p, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)},${y(p.predicted_mgd).toFixed(1)}`).join(" ");
     const area = `${line} L ${x(points.length - 1).toFixed(1)},${baseY.toFixed(1)} L ${x(0).toFixed(1)},${baseY.toFixed(1)} Z`;
 
+    const actualPts = points
+      .map((p, i) => ({ ...p, idx: i }))
+      .filter((p) => p.actual25 !== null);
+    const actualLine = actualPts
+      .map((p, k) => `${k === 0 ? "M" : "L"} ${x(p.idx).toFixed(1)},${y(p.actual25.mgd).toFixed(1)}`)
+      .join(" ");
+    const actualDots = actualPts
+      .map((p) => {
+        const active = p.month === state.month;
+        const ax = x(p.idx);
+        const ay = y(p.actual25.mgd);
+        return `<circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="${active ? 4.2 : 2.8}"
+          fill="#ffffff" stroke="#cc6e0e" stroke-width="${active ? 2.2 : 1.7}" pointer-events="none" />`;
+      })
+      .join("");
+
     const activeIdx = points.findIndex((p) => p.month === state.month);
     const activePt = activeIdx >= 0 ? points[activeIdx] : null;
     const activeGuide = activePt
@@ -294,7 +319,10 @@
     const activeCallout = activePt
       ? (() => {
           const cx = Math.max(30, Math.min(width - 30, x(activeIdx)));
-          const cy = Math.max(12, y(activePt.predicted_mgd) - 10);
+          const topVal = activePt.actual25
+            ? Math.max(activePt.predicted_mgd, activePt.actual25.mgd)
+            : activePt.predicted_mgd;
+          const cy = Math.max(12, y(topVal) - 10);
           return `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#152b2d">${activePt.predicted_mgd.toFixed(3)}</text>`;
         })()
       : "";
@@ -305,12 +333,15 @@
         const active = p.month === state.month;
         const px = x(i);
         const py = y(p.predicted_mgd);
-        return `<g class="seasonal-hit" data-month="${p.month}" role="button" tabindex="0" aria-label="Select ${MONTHS[p.month]} (${p.predicted_mgd.toFixed(3)} MGD)">
+        const tipText = p.actual25
+          ? `${MONTHS[p.month]}: 2024 forecast ${p.predicted_mgd.toFixed(3)} MGD vs 2025 actual ${p.actual25.mgd.toFixed(3)} MGD`
+          : `${MONTHS[p.month]}: 2024 forecast ${p.predicted_mgd.toFixed(3)} MGD`;
+        return `<g class="seasonal-hit" data-month="${p.month}" role="button" tabindex="0" aria-label="Select ${tipText}">
           <rect x="${(px - colW * 0.48).toFixed(1)}" y="${pad.top - 10}" width="${(colW * 0.96).toFixed(1)}" height="${height - pad.top + 10}" fill="transparent" />
           <circle class="dot-ring" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${active ? 8.5 : 7}" fill="#0d736a" opacity="${active ? "0.16" : "0"}" />
           <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${active ? 4.4 : 2.6}"
             fill="${active ? "#152b2d" : "#0d736a"}" stroke="#ffffff" stroke-width="1.5">
-            <title>${MONTHS[p.month]}: ${p.predicted_mgd.toFixed(3)} MGD</title>
+            <title>${tipText}</title>
           </circle>
           <text class="month-lbl" x="${px.toFixed(1)}" y="${height - 4}" text-anchor="middle" font-size="10.5"
             font-weight="${active ? "700" : "500"}" fill="${active ? "#152b2d" : "#5a6d6c"}">${MONTHS[p.month]}</text>
@@ -332,9 +363,43 @@
       <path d="${band}" fill="rgba(13, 115, 106, 0.17)" />
       ${activeGuide}
       <path d="${line}" fill="none" stroke="#0d736a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+      ${actualLine ? `<path d="${actualLine}" fill="none" stroke="#cc6e0e" stroke-width="1.9" stroke-dasharray="4 3" stroke-linecap="round" />` : ""}
       ${activeCallout}
       ${dots}
+      ${actualDots}
     </svg>`;
+
+    const strip = el("validation-strip");
+    if (strip && actualPts.length) {
+      const hits = actualPts.filter(
+        (p) => p.actual25.mgd >= p.interval90_min_mgd && p.actual25.mgd <= p.interval90_max_mgd
+      ).length;
+      const mae =
+        actualPts.reduce((acc, p) => acc + Math.abs(p.actual25.mgd - p.predicted_mgd), 0) /
+        actualPts.length;
+      const cond24 = ws.monthly_conditions.find((c) => c.month === state.month);
+
+      let leftText = `Jan–Aug 2025 MAE: <strong class="mono">${mae.toFixed(3)} MGD</strong> (Sep–Dec 2025 pending)`;
+      let pillClass = "is-hit";
+      if (activePt && activePt.actual25) {
+        const diff = activePt.actual25.mgd - activePt.predicted_mgd;
+        const sign = diff >= 0 ? "+" : "";
+        const inBand =
+          activePt.actual25.mgd >= activePt.interval90_min_mgd &&
+          activePt.actual25.mgd <= activePt.interval90_max_mgd;
+        pillClass = inBand ? "is-hit" : "is-miss";
+        const tempNote =
+          !inBand && cond24
+            ? ` · ${activePt.actual25.dry_bulb_c.toFixed(1)}°C vs ${cond24.dry_bulb_c.toFixed(1)}°C`
+            : "";
+        leftText = `${MONTHS[state.month]} 2025 actual: <strong class="mono">${activePt.actual25.mgd.toFixed(
+          3
+        )} MGD</strong> (<span class="mono">${sign}${diff.toFixed(3)}</span>${tempNote})`;
+      }
+
+      strip.innerHTML = `<span>${leftText}</span>
+        <span class="val-pill ${pillClass} mono">${hits}/${actualPts.length} in 90% band</span>`;
+    }
 
     chart.querySelectorAll(".seasonal-hit").forEach((node) => {
       const selectMonth = () => {
@@ -501,7 +566,10 @@
 
     const badge = el("data-badge");
     if (data.environment_data_kind === "observed") {
-      badge.textContent = "2024 USGS/NOAA observed";
+      badge.textContent =
+        data.actual_2025 && Object.keys(data.actual_2025).length
+          ? "2024–2025 USGS/NOAA observed"
+          : "2024 USGS/NOAA observed";
       badge.className = "tag is-observed";
     } else {
       badge.textContent = `${data.model_data_kind} demo`;
