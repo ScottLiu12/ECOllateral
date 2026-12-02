@@ -1013,6 +1013,14 @@ li {
   height: 0;
 }
 
+.swatch.obs {
+  width: 7px;
+  height: 7px;
+  background: #152b2d;
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
 .val-strip {
   margin-top: 6px;
   display: flex;

@@ -254,8 +254,9 @@
     const legendEl = el("chart-legend");
     if (legendEl) {
       legendEl.innerHTML =
-        `<span><i class="swatch forecast"></i>Observed</span>` +
-        `<span><i class="swatch actual"></i>Forecast</span>`;
+        `<span><i class="swatch forecast"></i>19–24</span>` +
+        `<span><i class="swatch actual"></i>Pred</span>` +
+        `<span><i class="swatch obs"></i>25/26 obs</span>`;
     }
 
     const series =
@@ -278,24 +279,43 @@
     const allYears = [...histYears, ...projYears];
     const histVals = series.hist;
     const projTuples = series.proj;
+    const obsMap = series.obs || {};
+    const obsVals = Object.values(obsMap);
 
-    const width = 420;
-    const height = 118;
-    const pad = { top: 20, right: 16, bottom: 22, left: 16 };
+    const width = 460;
+    const height = 205;
+    const pad = { top: 24, right: 20, bottom: 26, left: 42 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
-    const allMins = [...histVals, ...projTuples.map((t) => t[1])];
-    const allMaxs = [...histVals, ...projTuples.map((t) => t[2])];
-    const minY = Math.max(0, Math.min(...allMins) * 0.88);
-    const maxY = Math.max(minY + 0.02, Math.max(...allMaxs) * 1.08);
+    const allMins = [...histVals, ...projTuples.map((t) => t[1]), ...obsVals];
+    const allMaxs = [...histVals, ...projTuples.map((t) => t[2]), ...obsVals];
+    const rawMin = Math.min(...allMins);
+    const rawMax = Math.max(...allMaxs);
+    const spread = Math.max(0.03, rawMax - rawMin);
+    const minY = Math.max(0, rawMin - spread * 0.25);
+    const maxY = rawMax + spread * 0.25;
 
     const x = (i) => pad.left + (i / Math.max(1, allYears.length - 1)) * plotW;
     const y = (v) => pad.top + plotH - ((v - minY) / (maxY - minY)) * plotH;
     const baseY = pad.top + plotH;
-    const midY = pad.top + plotH * 0.5;
     const splitIdx = histYears.length - 1;
     const splitX = (x(splitIdx) + x(splitIdx + 1)) / 2;
+
+    const yTicks = [minY, (minY + maxY) / 2, maxY];
+    const gridSvg = yTicks
+      .map((val, idx) => {
+        const gy = y(val);
+        return `<line x1="${pad.left}" y1="${gy.toFixed(1)}" x2="${width - pad.right}" y2="${gy.toFixed(1)}" stroke="${
+          idx === 0 ? "#d4dedd" : "#e3eae9"
+        }" stroke-width="1" ${idx === 0 ? "" : 'stroke-dasharray="3 3"'} />
+          <text x="${(pad.left - 6).toFixed(1)}" y="${(gy + 3.5).toFixed(
+            1
+          )}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#5a6d6c">${val.toFixed(
+            2
+          )}</text>`;
+      })
+      .join("");
 
     const histLine = histVals
       .map((v, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)},${y(v).toFixed(1)}`)
@@ -336,29 +356,52 @@
         const py = y(val);
         const lbl = i === 0 || yr === 2024 || yr === 2030 ? String(yr) : `'${String(yr).slice(2)}`;
         const tip = isHist
-          ? `${MONTHS[state.month]} ${yr} observed: ${val.toFixed(3)} MGD`
-          : `${MONTHS[state.month]} ${yr} projected: ${val.toFixed(3)} MGD (90% ${projTuples[
+          ? `${MONTHS[state.month]} ${yr} baseline: ${val.toFixed(3)} MGD`
+          : `${MONTHS[state.month]} ${yr} predicted: ${val.toFixed(3)} MGD (90% ${projTuples[
               i - histYears.length
             ][1].toFixed(3)}–${projTuples[i - histYears.length][2].toFixed(3)})`;
         const dotSvg = isHist
-          ? `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${yr === 2024 ? 3.8 : 2.6}" fill="${
+          ? `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${yr === 2024 ? 4.2 : 3}" fill="${
               yr === 2024 ? "#152b2d" : "#0d736a"
-            }" stroke="#ffffff" stroke-width="1.4"><title>${tip}</title></circle>`
-          : `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${yr === 2030 ? 4.2 : 2.8}" fill="#ffffff" stroke="#cc6e0e" stroke-width="${
-              yr === 2030 ? 2.2 : 1.7
+            }" stroke="#ffffff" stroke-width="1.5"><title>${tip}</title></circle>`
+          : `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${yr === 2030 ? 4.4 : 3.2}" fill="#ffffff" stroke="#cc6e0e" stroke-width="${
+              yr === 2030 ? 2.2 : 1.8
             }"><title>${tip}</title></circle>`;
         return `<g>
           ${dotSvg}
-          <text x="${px.toFixed(1)}" y="${height - 4}" text-anchor="middle" font-size="9.8"
-            font-weight="${yr === 2024 || yr === 2030 ? "700" : "500"}"
+          <text x="${px.toFixed(1)}" y="${height - 6}" text-anchor="middle" font-size="10"
+            font-weight="${yr === 2024 || yr === 2030 || obsMap[String(yr)] !== undefined ? "700" : "500"}"
             fill="${yr === 2030 ? "#cc6e0e" : yr === 2024 ? "#152b2d" : "#5a6d6c"}">${lbl}</text>
+        </g>`;
+      })
+      .join("");
+
+    // Plot observed 2025 & 2026 diamonds right against our '25 and '26 predictions.
+    const obsSvg = [2025, 2026]
+      .map((yr) => {
+        const val = obsMap[String(yr)];
+        if (val === undefined) return "";
+        const idx = allYears.indexOf(yr);
+        const predVal = projTuples[yr - 2025][0];
+        const px = x(idx);
+        const pyObs = y(val);
+        const pyPred = y(predVal);
+        const d = 4.6;
+        const diamond = `${px.toFixed(1)},${(pyObs - d).toFixed(1)} ${(px + d).toFixed(1)},${pyObs.toFixed(1)} ${px.toFixed(1)},${(pyObs + d).toFixed(1)} ${(px - d).toFixed(1)},${pyObs.toFixed(1)}`;
+        const labelAbove = pyObs <= pyPred;
+        const labelY = labelAbove ? Math.max(13, pyObs - 9) : Math.min(baseY - 6, pyObs + 15);
+        const tip = `${MONTHS[state.month]} ${yr} observed: ${val.toFixed(3)} MGD vs predicted ${predVal.toFixed(3)} MGD`;
+        return `<g>
+          <line x1="${px.toFixed(1)}" y1="${pyPred.toFixed(1)}" x2="${px.toFixed(1)}" y2="${pyObs.toFixed(1)}" stroke="#152b2d" stroke-width="1.3" stroke-opacity="0.45" />
+          <polygon points="${diamond}" fill="#152b2d" stroke="#ffffff" stroke-width="1.3"><title>${tip}</title></polygon>
+          <text x="${px.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="#152b2d">${val.toFixed(3)}</text>
         </g>`;
       })
       .join("");
 
     const val2030 = projTuples[projTuples.length - 1][0];
     const endCalloutX = Math.min(width - 26, x(allYears.length - 1));
-    const endCalloutY = Math.max(12, y(val2030) - 9);
+    const endCalloutY = Math.max(13, y(val2030) - 10);
 
     chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}">
       <defs>
@@ -367,15 +410,15 @@
           <stop offset="100%" stop-color="#0d736a" stop-opacity="0.01" />
         </linearGradient>
       </defs>
-      <line x1="${pad.left}" y1="${midY.toFixed(1)}" x2="${width - pad.right}" y2="${midY.toFixed(1)}" stroke="#dce4e3" stroke-width="1" stroke-dasharray="3 3" />
-      <line x1="${pad.left}" y1="${baseY.toFixed(1)}" x2="${width - pad.right}" y2="${baseY.toFixed(1)}" stroke="#d4dedd" stroke-width="1" />
+      ${gridSvg}
       <line x1="${splitX.toFixed(1)}" y1="${pad.top - 4}" x2="${splitX.toFixed(1)}" y2="${baseY.toFixed(1)}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2.5 2.5" />
       <path d="${histArea}" fill="url(#ecoHistGrad)" />
       <path d="${conePath}" fill="rgba(204, 110, 14, 0.16)" />
-      <path d="${histLine}" fill="none" stroke="#0d736a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="${projLine}" fill="none" stroke="#cc6e0e" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" />
+      <path d="${histLine}" fill="none" stroke="#0d736a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${projLine}" fill="none" stroke="#cc6e0e" stroke-width="2.1" stroke-dasharray="4 3" stroke-linecap="round" />
       <text x="${endCalloutX.toFixed(1)}" y="${endCalloutY.toFixed(1)}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#b45309">${val2030.toFixed(3)}</text>
       ${dotsAndLabels}
+      ${obsSvg}
     </svg>`;
 
     if (strip) {
@@ -388,9 +431,23 @@
         Math.abs(delta) < 0.002
           ? "Stable to 2030"
           : `${delta >= 0 ? "+" : ""}${pctChange.toFixed(1)}% by 2030`;
-      strip.innerHTML = `<span>${MONTHS[state.month]} (${slopeStr}): 2024 <strong class="mono">${lastHistVal.toFixed(
-        3
-      )}</strong> → 2030 <strong class="mono">${val2030.toFixed(3)}</strong> MGD</span>
+
+      const obsParts = [];
+      if (obsMap["2025"] !== undefined) {
+        obsParts.push(
+          `'25 <strong class="mono">${obsMap["2025"].toFixed(3)}</strong> vs <span class="mono">${projTuples[0][0].toFixed(3)}</span>`
+        );
+      }
+      if (obsMap["2026"] !== undefined) {
+        obsParts.push(
+          `'26 <strong class="mono">${obsMap["2026"].toFixed(3)}</strong> vs <span class="mono">${projTuples[1][0].toFixed(3)}</span>`
+        );
+      }
+      const leftText = obsParts.length
+        ? `${MONTHS[state.month]} obs vs pred: ${obsParts.join(" · ")}`
+        : `${MONTHS[state.month]} (${slopeStr}): 2024 <strong class="mono">${lastHistVal.toFixed(3)}</strong> → 2030 <strong class="mono">${val2030.toFixed(3)}</strong> MGD`;
+
+      strip.innerHTML = `<span>${leftText}</span>
         <span class="val-pill ${pillClass} mono">${badgeText}</span>`;
     }
   }
@@ -431,9 +488,9 @@
       return { month: m, ...fc, actual_mgd: null };
     });
 
-    const width = 420;
-    const height = 118;
-    const pad = { top: 20, right: 14, bottom: 22, left: 14 };
+    const width = 460;
+    const height = 205;
+    const pad = { top: 24, right: 18, bottom: 26, left: 42 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
@@ -443,14 +500,30 @@
     const allMaxs = points.flatMap((p) =>
       p.actual_mgd !== null ? [p.interval90_max_mgd, p.actual_mgd] : [p.interval90_max_mgd]
     );
-    const minY = Math.max(0, Math.min(...allMins) * 0.88);
-    const maxY = Math.max(minY + 0.02, Math.max(...allMaxs) * 1.08);
+    const rawMin = Math.min(...allMins);
+    const rawMax = Math.max(...allMaxs);
+    const spread = Math.max(0.03, rawMax - rawMin);
+    const minY = Math.max(0, rawMin - spread * 0.2);
+    const maxY = rawMax + spread * 0.2;
 
     const x = (i) => pad.left + (i / Math.max(1, points.length - 1)) * plotW;
     const y = (v) => pad.top + plotH - ((v - minY) / (maxY - minY)) * plotH;
 
     const baseY = pad.top + plotH;
-    const midY = pad.top + plotH * 0.5;
+    const yTicks = [minY, (minY + maxY) / 2, maxY];
+    const gridSvg = yTicks
+      .map((val, idx) => {
+        const gy = y(val);
+        return `<line x1="${pad.left}" y1="${gy.toFixed(1)}" x2="${width - pad.right}" y2="${gy.toFixed(1)}" stroke="${
+          idx === 0 ? "#d4dedd" : "#e3eae9"
+        }" stroke-width="1" ${idx === 0 ? "" : 'stroke-dasharray="3 3"'} />
+          <text x="${(pad.left - 6).toFixed(1)}" y="${(gy + 3.5).toFixed(
+            1
+          )}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#5a6d6c">${val.toFixed(
+            2
+          )}</text>`;
+      })
+      .join("");
 
     const upper = points.map((p, i) => `${x(i).toFixed(1)},${y(p.interval90_max_mgd).toFixed(1)}`);
     const lower = points
@@ -526,8 +599,7 @@
           <stop offset="100%" stop-color="#0d736a" stop-opacity="0.01" />
         </linearGradient>
       </defs>
-      <line x1="${pad.left}" y1="${midY.toFixed(1)}" x2="${width - pad.right}" y2="${midY.toFixed(1)}" stroke="#dce4e3" stroke-width="1" stroke-dasharray="3 3" />
-      <line x1="${pad.left}" y1="${baseY.toFixed(1)}" x2="${width - pad.right}" y2="${baseY.toFixed(1)}" stroke="#d4dedd" stroke-width="1" />
+      ${gridSvg}
       <path d="${area}" fill="url(#ecoAreaGrad)" />
       <path d="${band}" fill="rgba(13, 115, 106, 0.17)" />
       ${activeGuide}
