@@ -13,6 +13,7 @@ from src.rules.thermodynamic import CoolingType
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OBSERVED_ENV = PROJECT_ROOT / "data" / "observed" / "environment_2024.csv"
 BACKTEST_2023_CSV = PROJECT_ROOT / "data" / "observed" / "wue_backtest_2023.csv"
+HISTORY_2019_2023_CSV = PROJECT_ROOT / "data" / "observed" / "wue_history_2019_2023.csv"
 PERMITS_JSONL = PROJECT_ROOT / "data" / "permits" / "us_water_regulations.jsonl"
 OUTPUT_DIR = PROJECT_ROOT / "data" / "processed" / "us-hubs"
 RAW_WUE_DIR = PROJECT_ROOT / "data" / "raw" / "wue_splits"
@@ -156,9 +157,40 @@ def build_2023_backtest_table(daily_2023: pd.DataFrame) -> pd.DataFrame:
     return monthly
 
 
+def build_yearly_monthly_history(daily_wue: pd.DataFrame) -> pd.DataFrame:
+    frame = daily_wue.copy()
+    frame["year"] = frame["date"].dt.year
+    frame["month"] = frame["date"].dt.month
+    return (
+        frame.groupby(["huc8", "CITY", "year", "month"], as_index=False)[
+            [
+                "dry_bulb_c",
+                "wet_bulb_c",
+                "ONSITEWUEFIXEDAPPROACH",
+                "ONSITEWUEFIXEDCOLDWATER",
+            ]
+        ]
+        .median()
+        .rename(
+            columns={
+                "CITY": "city",
+                "ONSITEWUEFIXEDAPPROACH": "wue_cooling_tower",
+                "ONSITEWUEFIXEDCOLDWATER": "wue_direct_evaporative",
+            }
+        )
+        .sort_values(["huc8", "year", "month"])
+        .reset_index(drop=True)
+    )
+
+
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     daily_wue = load_hub_daily_wue()
+    history_monthly = build_yearly_monthly_history(daily_wue)
+    HISTORY_2019_2023_CSV.parent.mkdir(parents=True, exist_ok=True)
+    history_monthly.to_csv(HISTORY_2019_2023_CSV, index=False)
+    print(f"Saved {len(history_monthly)} 2019-2023 history rows to {HISTORY_2019_2023_CSV}")
+
     train_days = daily_wue[daily_wue["date"] < pd.Timestamp("2023-01-01")].reset_index(drop=True)
     heldout_2023 = daily_wue[daily_wue["date"] >= pd.Timestamp("2023-01-01")].reset_index(drop=True)
     print(

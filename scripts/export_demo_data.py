@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from src.api.app import (
@@ -18,9 +19,12 @@ from src.rules.thermodynamic import LITERS_PER_MILLION_GALLONS, CoolingType
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REAL_HUBS_DIR = PROJECT_ROOT / "data" / "processed" / "us-hubs"
 BACKTEST_2023_CSV = PROJECT_ROOT / "data" / "observed" / "wue_backtest_2023.csv"
+HISTORY_2019_2023_CSV = PROJECT_ROOT / "data" / "observed" / "wue_history_2019_2023.csv"
 DEMO_DIR = PROJECT_ROOT / "data" / "processed" / "demo"
 OUTPUT_PATH = PROJECT_ROOT / "src" / "web" / "demo-data.js"
 CAPACITY_STEPS_MW = (10, 25, 40, 60, 80, 100, 150)
+HISTORICAL_YEARS = (2019, 2020, 2021, 2022, 2023, 2024)
+PROJECTION_YEARS = (2025, 2026, 2027, 2028, 2029, 2030)
 
 
 def resolve_data_dir(data_dir: Path | None = None) -> Path:
@@ -97,6 +101,149 @@ def _build_backtest_2023(
     return backtest
 
 
+def _build_future_trends(
+    resources: ForecastResources,
+    watersheds: list[dict],
+    forecasts: dict[str, dict],
+    history_path: Path = HISTORY_2019_2023_CSV,
+) -> tuple[dict[str, dict], dict[str, dict]]:
+    if not history_path.exists():
+        return {}, {}
+
+    hist_df = pd.read_csv(history_path, dtype={"huc8": str})
+    trends_meta: dict[str, dict] = {}
+    future_series: dict[str, dict] = {}
+
+    for ws in watersheds:
+        huc8 = ws["huc8"]
+        hub_hist = hist_df[hist_df["huc8"] == huc8].copy()
+        if hub_hist.empty:
+            continue
+
+        env24_rows = pd.DataFrame(
+            [
+                {
+                    "year": 2024,
+                    "month": c["month"],
+                    "dry_bulb_c": c["dry_bulb_c"],
+                    "wet_bulb_c": c["wet_bulb_c"],
+                }
+                for c in ws["monthly_conditions"]
+            ]
+        )
+        comb = pd.concat(
+            [hub_hist[["year", "month", "dry_bulb_c", "wet_bulb_c"]], env24_rows],
+            ignore_index=True,
+        )
+        comb["dry_anom"] = comb["dry_bulb_c"] - comb.groupby("month")["dry_bulb_c"].transform(
+            "mean"
+        )
+        comb["wet_anom"] = comb["wet_bulb_c"] - comb.groupby("month")["wet_bulb_c"].transform(
+            "mean"
+        )
+        t = comb["year"] + (comb["month"] - 0.5) / 12.0 - 2019.0
+        raw_dry_slope = float(np.polyfit(t, comb["dry_anom"], 1)[0])
+        raw_wet_slope = float(np.polyfit(t, comb["wet_anom"], 1)[0])
+        # Clamp 6-year local trend slopes to a plausible decadal warming range.
+        dry_slope = float(np.clip(raw_dry_slope, -0.15, 0.35))
+        wet_slope = float(np.clip(raw_wet_slope, -0.10, 0.25))
+
+        trends_meta[huc8] = {
+            "dry_slope_c_yr": round(dry_slope, 3),
+            "wet_slope_c_yr": round(wet_slope, 3),
+            "raw_dry_slope_c_yr": round(raw_dry_slope, 3),
+        }
+
+        monthly_baseline = (
+            comb.groupby("month")[["dry_bulb_c", "wet_bulb_c"]].mean().to_dict("index")
+        )
+        env24_by_month = {c["month"]: c for c in ws["monthly_conditions"]}
+        hist_lookup = {(int(r.year), int(r.month)): r for r in hub_hist.itertuples(index=False)}
+
+        future_series[huc8] = {}
+        for cooling in (CoolingType.COOLING_TOWER, CoolingType.DIRECT_EVAPORATIVE):
+            cooling_key = cooling.value
+            wue_col = (
+                "wue_cooling_tower"
+                if cooling == CoolingType.COOLING_TOWER
+                else "wue_direct_evaporative"
+            )
+            future_series[huc8][cooling_key] = {}
+
+            for mw in CAPACITY_STEPS_MW:
+                proj_feature_rows = []
+                proj_keys: list[tuple[int, int]] = []
+                for month in ws["available_months"]:
+                    base = monthly_baseline[month]
+                    env24 = env24_by_month[month]
+                    for year in PROJECTION_YEARS:
+                        # Advance from 2019-2024 midpoint (2021.5) to target year.
+                        dt_years = year - 2021.5
+                        dry_c = float(
+                            np.clip(base["dry_bulb_c"] + dry_slope * dt_years, -19.5, 49.5)
+                        )
+                        wet_c = float(
+                            np.clip(
+                                min(dry_c, base["wet_bulb_c"] + wet_slope * dt_years),
+                                -29.5,
+                                dry_c,
+                            )
+                        )
+                        proj_feature_rows.append(
+                            {
+                                "facility_mw": float(mw),
+                                "dry_bulb_c": dry_c,
+                                "wet_bulb_c": wet_c,
+                                "historical_streamflow_mgd": float(
+                                    env24["historical_streamflow_mgd"]
+                                ),
+                                "pdsi": float(env24["pdsi"]),
+                                "month": month,
+                            }
+                        )
+                        proj_keys.append((month, year))
+
+                preds = resources.model.predict(pd.DataFrame(proj_feature_rows), cooling)
+                proj_by_month: dict[int, list[list[float]]] = {
+                    m: [] for m in ws["available_months"]
+                }
+                for (month, year), pred in zip(proj_keys, preds, strict=True):
+                    horizon = year - 2024
+                    half = max(
+                        pred.interval90_max_mgd - pred.predicted_mgd,
+                        pred.predicted_mgd - pred.interval90_min_mgd,
+                    )
+                    # Widen uncertainty with forecast horizon while respecting physical bounds.
+                    widened = half * float(np.sqrt(1.0 + 0.22 * horizon))
+                    lo = max(pred.bounds.min_mgd, pred.predicted_mgd - widened)
+                    hi = min(pred.bounds.max_mgd, pred.predicted_mgd + widened)
+                    proj_by_month[month].append(
+                        [round(pred.predicted_mgd, 4), round(lo, 4), round(hi, 4)]
+                    )
+
+                monthly_out: dict[str, dict] = {}
+                for month in ws["available_months"]:
+                    hist_vals: list[float] = []
+                    for year in (2019, 2020, 2021, 2022, 2023):
+                        row = hist_lookup.get((year, month))
+                        if row is not None:
+                            wue = float(getattr(row, wue_col))
+                            mgd = mw * 1000.0 * 24.0 * wue / LITERS_PER_MILLION_GALLONS
+                        else:
+                            mgd = forecasts[huc8][cooling_key][str(mw)][str(month)]["predicted_mgd"]
+                        hist_vals.append(round(mgd, 4))
+                    hist_vals.append(
+                        round(forecasts[huc8][cooling_key][str(mw)][str(month)]["predicted_mgd"], 4)
+                    )
+                    monthly_out[str(month)] = {
+                        "hist": hist_vals,
+                        "proj": proj_by_month[month],
+                    }
+                future_series[huc8][cooling_key][str(mw)] = monthly_out
+
+    return trends_meta, future_series
+
+
 def build_demo_bundle(data_dir: Path | None = None) -> dict:
     resolved = resolve_data_dir(data_dir)
     if not (resolved / "model.joblib").exists() or not (resolved / "environment.csv").exists():
@@ -156,6 +303,7 @@ def build_demo_bundle(data_dir: Path | None = None) -> dict:
                 forecasts[huc8][cooling_key][str(mw)] = monthly
 
     backtest_2023 = _build_backtest_2023(resources, watersheds)
+    trends_meta, future_series = _build_future_trends(resources, watersheds, forecasts)
 
     benchmark_summary: dict[str, dict] = {}
     for cooling_key, info in resources.model.benchmark.items():
@@ -177,10 +325,14 @@ def build_demo_bundle(data_dir: Path | None = None) -> dict:
         "model_data_kind": resources.model.data_kind,
         "model_source": "Trained on 2019-2022 ACM e-Energy WUE; backtested on unseen 2023",
         "capacity_steps_mw": list(CAPACITY_STEPS_MW),
+        "historical_years": list(HISTORICAL_YEARS),
+        "projection_years": list(PROJECTION_YEARS),
         "watersheds": watersheds,
         "permits": permits_by_huc,
         "forecasts": forecasts,
         "backtest_2023": backtest_2023,
+        "trends_meta": trends_meta,
+        "future_series": future_series,
         "benchmark": benchmark_summary,
     }
 
