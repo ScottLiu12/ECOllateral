@@ -35,6 +35,7 @@
     mwIndex: 2,
     month: 7,
     cooling: "cooling_tower",
+    chartTab: "future",
     customCoords: null,
     map: null,
     markers: new Map(),
@@ -249,7 +250,164 @@
     });
   }
 
+  function renderFutureChart(mw) {
+    const legendEl = el("chart-legend");
+    if (legendEl) {
+      legendEl.innerHTML =
+        `<span><i class="swatch forecast"></i>Observed</span>` +
+        `<span><i class="swatch actual"></i>Forecast</span>`;
+    }
+
+    const series =
+      data.future_series &&
+      data.future_series[state.huc8] &&
+      data.future_series[state.huc8][state.cooling] &&
+      data.future_series[state.huc8][state.cooling][String(mw)] &&
+      data.future_series[state.huc8][state.cooling][String(mw)][String(state.month)];
+
+    const chart = el("seasonal-chart");
+    const strip = el("validation-strip");
+    if (!series) {
+      chart.innerHTML = `<p class="muted">Multi-year trend unavailable for this watershed.</p>`;
+      if (strip) strip.innerHTML = "";
+      return;
+    }
+
+    const histYears = data.historical_years || [2019, 2020, 2021, 2022, 2023, 2024];
+    const projYears = data.projection_years || [2025, 2026, 2027, 2028, 2029, 2030];
+    const allYears = [...histYears, ...projYears];
+    const histVals = series.hist;
+    const projTuples = series.proj;
+
+    const width = 420;
+    const height = 118;
+    const pad = { top: 20, right: 16, bottom: 22, left: 16 };
+    const plotW = width - pad.left - pad.right;
+    const plotH = height - pad.top - pad.bottom;
+
+    const allMins = [...histVals, ...projTuples.map((t) => t[1])];
+    const allMaxs = [...histVals, ...projTuples.map((t) => t[2])];
+    const minY = Math.max(0, Math.min(...allMins) * 0.88);
+    const maxY = Math.max(minY + 0.02, Math.max(...allMaxs) * 1.08);
+
+    const x = (i) => pad.left + (i / Math.max(1, allYears.length - 1)) * plotW;
+    const y = (v) => pad.top + plotH - ((v - minY) / (maxY - minY)) * plotH;
+    const baseY = pad.top + plotH;
+    const midY = pad.top + plotH * 0.5;
+    const splitIdx = histYears.length - 1;
+    const splitX = (x(splitIdx) + x(splitIdx + 1)) / 2;
+
+    const histLine = histVals
+      .map((v, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)},${y(v).toFixed(1)}`)
+      .join(" ");
+    const histArea = `${histLine} L ${x(splitIdx).toFixed(1)},${baseY.toFixed(1)} L ${x(0).toFixed(1)},${baseY.toFixed(1)} Z`;
+
+    const lastHistVal = histVals[splitIdx];
+    const projLine = [
+      `M ${x(splitIdx).toFixed(1)},${y(lastHistVal).toFixed(1)}`,
+      ...projTuples.map(
+        (t, k) => `L ${x(splitIdx + 1 + k).toFixed(1)},${y(t[0]).toFixed(1)}`
+      ),
+    ].join(" ");
+
+    const coneUpper = [
+      `${x(splitIdx).toFixed(1)},${y(lastHistVal).toFixed(1)}`,
+      ...projTuples.map(
+        (t, k) => `${x(splitIdx + 1 + k).toFixed(1)},${y(t[2]).toFixed(1)}`
+      ),
+    ];
+    const coneLower = [
+      ...projTuples
+        .slice()
+        .reverse()
+        .map((t, rev) => {
+          const idx = splitIdx + projTuples.length - rev;
+          return `${x(idx).toFixed(1)},${y(t[1]).toFixed(1)}`;
+        }),
+      `${x(splitIdx).toFixed(1)},${y(lastHistVal).toFixed(1)}`,
+    ];
+    const conePath = `M ${coneUpper.join(" L ")} L ${coneLower.join(" L ")} Z`;
+
+    const dotsAndLabels = allYears
+      .map((yr, i) => {
+        const px = x(i);
+        const isHist = i <= splitIdx;
+        const val = isHist ? histVals[i] : projTuples[i - histYears.length][0];
+        const py = y(val);
+        const lbl = i === 0 || yr === 2024 || yr === 2030 ? String(yr) : `'${String(yr).slice(2)}`;
+        const tip = isHist
+          ? `${MONTHS[state.month]} ${yr} observed: ${val.toFixed(3)} MGD`
+          : `${MONTHS[state.month]} ${yr} projected: ${val.toFixed(3)} MGD (90% ${projTuples[
+              i - histYears.length
+            ][1].toFixed(3)}–${projTuples[i - histYears.length][2].toFixed(3)})`;
+        const dotSvg = isHist
+          ? `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${yr === 2024 ? 3.8 : 2.6}" fill="${
+              yr === 2024 ? "#152b2d" : "#0d736a"
+            }" stroke="#ffffff" stroke-width="1.4"><title>${tip}</title></circle>`
+          : `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${yr === 2030 ? 4.2 : 2.8}" fill="#ffffff" stroke="#cc6e0e" stroke-width="${
+              yr === 2030 ? 2.2 : 1.7
+            }"><title>${tip}</title></circle>`;
+        return `<g>
+          ${dotSvg}
+          <text x="${px.toFixed(1)}" y="${height - 4}" text-anchor="middle" font-size="9.8"
+            font-weight="${yr === 2024 || yr === 2030 ? "700" : "500"}"
+            fill="${yr === 2030 ? "#cc6e0e" : yr === 2024 ? "#152b2d" : "#5a6d6c"}">${lbl}</text>
+        </g>`;
+      })
+      .join("");
+
+    const val2030 = projTuples[projTuples.length - 1][0];
+    const endCalloutX = Math.min(width - 26, x(allYears.length - 1));
+    const endCalloutY = Math.max(12, y(val2030) - 9);
+
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}">
+      <defs>
+        <linearGradient id="ecoHistGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0d736a" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="#0d736a" stop-opacity="0.01" />
+        </linearGradient>
+      </defs>
+      <line x1="${pad.left}" y1="${midY.toFixed(1)}" x2="${width - pad.right}" y2="${midY.toFixed(1)}" stroke="#dce4e3" stroke-width="1" stroke-dasharray="3 3" />
+      <line x1="${pad.left}" y1="${baseY.toFixed(1)}" x2="${width - pad.right}" y2="${baseY.toFixed(1)}" stroke="#d4dedd" stroke-width="1" />
+      <line x1="${splitX.toFixed(1)}" y1="${pad.top - 4}" x2="${splitX.toFixed(1)}" y2="${baseY.toFixed(1)}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2.5 2.5" />
+      <path d="${histArea}" fill="url(#ecoHistGrad)" />
+      <path d="${conePath}" fill="rgba(204, 110, 14, 0.16)" />
+      <path d="${histLine}" fill="none" stroke="#0d736a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${projLine}" fill="none" stroke="#cc6e0e" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" />
+      <text x="${endCalloutX.toFixed(1)}" y="${endCalloutY.toFixed(1)}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#b45309">${val2030.toFixed(3)}</text>
+      ${dotsAndLabels}
+    </svg>`;
+
+    if (strip) {
+      const meta = (data.trends_meta && data.trends_meta[state.huc8]) || { dry_slope_c_yr: 0 };
+      const slopeStr = `${meta.dry_slope_c_yr >= 0 ? "+" : ""}${meta.dry_slope_c_yr.toFixed(2)}°C/yr`;
+      const delta = val2030 - lastHistVal;
+      const pctChange = lastHistVal > 1e-4 ? (delta / lastHistVal) * 100 : 0;
+      const pillClass = delta > 0.005 ? "is-miss" : "is-hit";
+      const badgeText =
+        Math.abs(delta) < 0.002
+          ? "Stable to 2030"
+          : `${delta >= 0 ? "+" : ""}${pctChange.toFixed(1)}% by 2030`;
+      strip.innerHTML = `<span>${MONTHS[state.month]} (${slopeStr}): 2024 <strong class="mono">${lastHistVal.toFixed(
+        3
+      )}</strong> → 2030 <strong class="mono">${val2030.toFixed(3)}</strong> MGD</span>
+        <span class="val-pill ${pillClass} mono">${badgeText}</span>`;
+    }
+  }
+
   function renderSeasonalChart(mw) {
+    if (state.chartTab === "future") {
+      renderFutureChart(mw);
+      return;
+    }
+
+    const legendEl = el("chart-legend");
+    if (legendEl) {
+      legendEl.innerHTML =
+        `<span><i class="swatch forecast"></i>AI predicted</span>` +
+        `<span><i class="swatch actual"></i>2023 ground truth</span>`;
+    }
+
     const ws = data.watersheds.find((item) => item.huc8 === state.huc8);
     const btMap =
       (data.backtest_2023 &&
@@ -599,6 +757,21 @@
       syncCoolingButtons();
       render();
     });
+
+    const chartTabs = el("chart-tabs");
+    if (chartTabs) {
+      chartTabs.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-tab]");
+        if (!btn) return;
+        state.chartTab = btn.dataset.tab;
+        chartTabs.querySelectorAll("button").forEach((b) => {
+          const active = b.dataset.tab === state.chartTab;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        render();
+      });
+    }
 
     syncCoolingButtons();
     initMap();

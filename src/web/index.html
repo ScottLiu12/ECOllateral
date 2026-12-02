@@ -96,10 +96,17 @@
 
           <div class="block">
             <div class="block-head">
-              <h3>Held-Out 2023 AI Backtest</h3>
-              <span class="chart-legend">
-                <span><i class="swatch forecast"></i>AI predicted</span>
-                <span><i class="swatch actual"></i>2023 ground truth</span>
+              <div class="chart-tabs" id="chart-tabs" role="tablist" aria-label="Chart view">
+                <button type="button" class="active" data-tab="future" role="tab" aria-selected="true">
+                  Future '19–'30
+                </button>
+                <button type="button" data-tab="backtest" role="tab" aria-selected="false">
+                  2023 Backtest
+                </button>
+              </div>
+              <span id="chart-legend" class="chart-legend">
+                <span><i class="swatch forecast"></i>Observed</span>
+                <span><i class="swatch actual"></i>Forecast</span>
               </span>
             </div>
             <div id="seasonal-chart" class="seasonal-chart"></div>
