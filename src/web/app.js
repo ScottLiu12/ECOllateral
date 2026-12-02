@@ -251,17 +251,26 @@
 
   function renderSeasonalChart(mw) {
     const ws = data.watersheds.find((item) => item.huc8 === state.huc8);
-    const actualMap =
-      (data.actual_2025 &&
-        data.actual_2025[state.huc8] &&
-        data.actual_2025[state.huc8][state.cooling] &&
-        data.actual_2025[state.huc8][state.cooling][String(mw)]) ||
+    const btMap =
+      (data.backtest_2023 &&
+        data.backtest_2023[state.huc8] &&
+        data.backtest_2023[state.huc8][state.cooling] &&
+        data.backtest_2023[state.huc8][state.cooling][String(mw)]) ||
       {};
 
     const points = ws.available_months.map((m) => {
+      const bt = btMap[String(m)];
+      if (bt) {
+        return {
+          month: m,
+          predicted_mgd: bt.predicted_mgd,
+          interval90_min_mgd: bt.interval90_min_mgd,
+          interval90_max_mgd: bt.interval90_max_mgd,
+          actual_mgd: bt.actual_mgd,
+        };
+      }
       const fc = getForecast(state.huc8, state.cooling, mw, m);
-      const act = actualMap[String(m)] || null;
-      return { month: m, ...fc, actual25: act };
+      return { month: m, ...fc, actual_mgd: null };
     });
 
     const width = 420;
@@ -271,10 +280,10 @@
     const plotH = height - pad.top - pad.bottom;
 
     const allMins = points.flatMap((p) =>
-      p.actual25 ? [p.interval90_min_mgd, p.actual25.mgd] : [p.interval90_min_mgd]
+      p.actual_mgd !== null ? [p.interval90_min_mgd, p.actual_mgd] : [p.interval90_min_mgd]
     );
     const allMaxs = points.flatMap((p) =>
-      p.actual25 ? [p.interval90_max_mgd, p.actual25.mgd] : [p.interval90_max_mgd]
+      p.actual_mgd !== null ? [p.interval90_max_mgd, p.actual_mgd] : [p.interval90_max_mgd]
     );
     const minY = Math.max(0, Math.min(...allMins) * 0.88);
     const maxY = Math.max(minY + 0.02, Math.max(...allMaxs) * 1.08);
@@ -296,15 +305,15 @@
 
     const actualPts = points
       .map((p, i) => ({ ...p, idx: i }))
-      .filter((p) => p.actual25 !== null);
+      .filter((p) => p.actual_mgd !== null);
     const actualLine = actualPts
-      .map((p, k) => `${k === 0 ? "M" : "L"} ${x(p.idx).toFixed(1)},${y(p.actual25.mgd).toFixed(1)}`)
+      .map((p, k) => `${k === 0 ? "M" : "L"} ${x(p.idx).toFixed(1)},${y(p.actual_mgd).toFixed(1)}`)
       .join(" ");
     const actualDots = actualPts
       .map((p) => {
         const active = p.month === state.month;
         const ax = x(p.idx);
-        const ay = y(p.actual25.mgd);
+        const ay = y(p.actual_mgd);
         return `<circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="${active ? 4.2 : 2.8}"
           fill="#ffffff" stroke="#cc6e0e" stroke-width="${active ? 2.2 : 1.7}" pointer-events="none" />`;
       })
@@ -319,9 +328,10 @@
     const activeCallout = activePt
       ? (() => {
           const cx = Math.max(30, Math.min(width - 30, x(activeIdx)));
-          const topVal = activePt.actual25
-            ? Math.max(activePt.predicted_mgd, activePt.actual25.mgd)
-            : activePt.predicted_mgd;
+          const topVal =
+            activePt.actual_mgd !== null
+              ? Math.max(activePt.predicted_mgd, activePt.actual_mgd)
+              : activePt.predicted_mgd;
           const cy = Math.max(12, y(topVal) - 10);
           return `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#152b2d">${activePt.predicted_mgd.toFixed(3)}</text>`;
         })()
@@ -333,9 +343,10 @@
         const active = p.month === state.month;
         const px = x(i);
         const py = y(p.predicted_mgd);
-        const tipText = p.actual25
-          ? `${MONTHS[p.month]}: 2024 forecast ${p.predicted_mgd.toFixed(3)} MGD vs 2025 actual ${p.actual25.mgd.toFixed(3)} MGD`
-          : `${MONTHS[p.month]}: 2024 forecast ${p.predicted_mgd.toFixed(3)} MGD`;
+        const tipText =
+          p.actual_mgd !== null
+            ? `${MONTHS[p.month]} 2023: AI predicted ${p.predicted_mgd.toFixed(3)} MGD vs ground truth ${p.actual_mgd.toFixed(3)} MGD`
+            : `${MONTHS[p.month]}: AI predicted ${p.predicted_mgd.toFixed(3)} MGD`;
         return `<g class="seasonal-hit" data-month="${p.month}" role="button" tabindex="0" aria-label="Select ${tipText}">
           <rect x="${(px - colW * 0.48).toFixed(1)}" y="${pad.top - 10}" width="${(colW * 0.96).toFixed(1)}" height="${height - pad.top + 10}" fill="transparent" />
           <circle class="dot-ring" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${active ? 8.5 : 7}" fill="#0d736a" opacity="${active ? "0.16" : "0"}" />
@@ -372,29 +383,24 @@
     const strip = el("validation-strip");
     if (strip && actualPts.length) {
       const hits = actualPts.filter(
-        (p) => p.actual25.mgd >= p.interval90_min_mgd && p.actual25.mgd <= p.interval90_max_mgd
+        (p) => p.actual_mgd >= p.interval90_min_mgd && p.actual_mgd <= p.interval90_max_mgd
       ).length;
       const mae =
-        actualPts.reduce((acc, p) => acc + Math.abs(p.actual25.mgd - p.predicted_mgd), 0) /
+        actualPts.reduce((acc, p) => acc + Math.abs(p.actual_mgd - p.predicted_mgd), 0) /
         actualPts.length;
-      const cond24 = ws.monthly_conditions.find((c) => c.month === state.month);
 
-      let leftText = `Jan–Aug 2025 MAE: <strong class="mono">${mae.toFixed(3)} MGD</strong> (Sep–Dec 2025 pending)`;
+      let leftText = `2023 MAE: <strong class="mono">${mae.toFixed(3)} MGD</strong>`;
       let pillClass = "is-hit";
-      if (activePt && activePt.actual25) {
-        const diff = activePt.actual25.mgd - activePt.predicted_mgd;
-        const sign = diff >= 0 ? "+" : "";
+      if (activePt && activePt.actual_mgd !== null) {
         const inBand =
-          activePt.actual25.mgd >= activePt.interval90_min_mgd &&
-          activePt.actual25.mgd <= activePt.interval90_max_mgd;
+          activePt.actual_mgd >= activePt.interval90_min_mgd &&
+          activePt.actual_mgd <= activePt.interval90_max_mgd;
         pillClass = inBand ? "is-hit" : "is-miss";
-        const tempNote =
-          !inBand && cond24
-            ? ` · ${activePt.actual25.dry_bulb_c.toFixed(1)}°C vs ${cond24.dry_bulb_c.toFixed(1)}°C`
-            : "";
-        leftText = `${MONTHS[state.month]} 2025 actual: <strong class="mono">${activePt.actual25.mgd.toFixed(
+        leftText = `${MONTHS[state.month]} '23: AI <strong class="mono">${activePt.predicted_mgd.toFixed(
           3
-        )} MGD</strong> (<span class="mono">${sign}${diff.toFixed(3)}</span>${tempNote})`;
+        )}</strong> vs Truth <strong class="mono">${activePt.actual_mgd.toFixed(
+          3
+        )}</strong> · MAE <span class="mono">${mae.toFixed(3)}</span>`;
       }
 
       strip.innerHTML = `<span>${leftText}</span>
@@ -566,10 +572,7 @@
 
     const badge = el("data-badge");
     if (data.environment_data_kind === "observed") {
-      badge.textContent =
-        data.actual_2025 && Object.keys(data.actual_2025).length
-          ? "2024–2025 USGS/NOAA observed"
-          : "2024 USGS/NOAA observed";
+      badge.textContent = "2024 USGS/NOAA observed";
       badge.className = "tag is-observed";
     } else {
       badge.textContent = `${data.model_data_kind} demo`;
