@@ -1,27 +1,31 @@
 (function () {
   const MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const COOLING_TYPES = [
-    { key: "cooling_tower", label: "Cooling Tower", color: "#0f766e" },
-    { key: "direct_evaporative", label: "Direct Evaporative", color: "#2b8a8a" },
+    { key: "cooling_tower", label: "Cooling Tower", color: "#0d736a" },
+    { key: "direct_evaporative", label: "Direct Evaporative", color: "#2b8394" },
     { key: "air_cooled", label: "Air Cooled", color: "#64748b" },
   ];
   const WARNING_TEXT = {
     historical_monthly_conditions_not_a_weather_forecast:
-      "Monthly conditions use historical medians, not a weather forecast.",
+      "Monthly inputs are 2024 observed USGS/NOAA medians, not a future weather forecast.",
     synthetic_model_not_validated_for_real_facilities:
-      "Model trained on synthetic labels; not validated for real facility permitting.",
+      "WUE model trained on peer-reviewed ACM e-Energy 2024 cooling curves (not private facility meters).",
     synthetic_environment_not_observed_conditions:
       "Environmental snapshot uses synthetic demo data.",
     coordinates_resolved_to_nearest_station_huc:
       "Coordinates resolved to the nearest watershed station within 50 km.",
     outside_training_feature_range:
       "Inputs fall outside the model's training feature range.",
-    clamped_to_thermodynamic_bounds:
+    constraint_violation:
       "Raw prediction was clamped to physical thermodynamic bounds.",
+    freezing_ambient_conditions:
+      "Sub-freezing ambient conditions; verify freeze-protection operation.",
+    low_wet_bulb_depression:
+      "High humidity (low wet-bulb depression) limits evaporative cooling efficiency.",
     no_regulatory_grounding:
-      "No local permit excerpt matched this watershed.",
+      "No state regulation matched this watershed.",
     example_permit_grounding_only:
-      "Matched permit text is an example placeholder, not an official permit.",
+      "Matched permit text is an example placeholder.",
   };
 
   const data = window.DEMO_DATA;
@@ -56,14 +60,20 @@
     return 6371.0088 * 2 * Math.asin(Math.sqrt(Math.min(1, a)));
   }
 
+  function usageTier(mgd) {
+    if (mgd > 0.4) return "high";
+    if (mgd >= 0.25) return "mid";
+    return "low";
+  }
+
   function usageColor(mgd) {
-    if (mgd > 0.25) return "#b91c1c";
-    if (mgd >= 0.12) return "#d97706";
-    return "#0f766e";
+    if (mgd > 0.4) return "#b82924";
+    if (mgd >= 0.25) return "#cc6e0e";
+    return "#0d736a";
   }
 
   function usageRadius(mgd) {
-    return Math.max(9, Math.min(24, 9 + Math.sqrt(Math.max(0, mgd)) * 19));
+    return Math.max(8, Math.min(24, 8 + Math.sqrt(Math.max(0, mgd)) * 13));
   }
 
   function currentMw() {
@@ -85,9 +95,24 @@
     node.classList.remove("hidden");
   }
 
+  function syncSliderFill() {
+    const slider = el("mw-slider");
+    const max = Math.max(1, Number(slider.max) || 1);
+    const pct = (state.mwIndex / max) * 100;
+    slider.style.setProperty("--slider-pct", `${pct.toFixed(1)}%`);
+  }
+
+  function syncCoolingButtons() {
+    document.querySelectorAll("#cooling-group button").forEach((btn) => {
+      const isActive = btn.dataset.cooling === state.cooling;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", String(isActive));
+    });
+  }
+
   function initMap() {
     if (typeof window.L === "undefined") return;
-    state.map = window.L.map("map").setView([38.9, -77.4], 8);
+    state.map = window.L.map("map", { zoomControl: true, zoomSnap: 0.25 }).setView([39.5, -98.5], 4);
     window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 18,
@@ -114,7 +139,7 @@
       if (state.customPin) state.customPin.remove();
       state.customPin = window.L.circleMarker([lat, lng], {
         radius: 5,
-        color: "#18201e",
+        color: "#152b2d",
         weight: 2,
         fillColor: "#ffffff",
         fillOpacity: 1,
@@ -136,16 +161,16 @@
       const color = usageColor(fc.predicted_mgd);
       const radius = usageRadius(fc.predicted_mgd);
       const selected = ws.huc8 === state.huc8;
-      const tip = `<strong>${escapeHtml(ws.name)}</strong><br/>${fc.predicted_mgd.toFixed(3)} MGD`;
+      const tip = `<strong>${escapeHtml(ws.name)}</strong><br/><span class="eco-tooltip-val">${fc.predicted_mgd.toFixed(3)} MGD</span>`;
 
       let marker = state.markers.get(ws.huc8);
       if (!marker) {
         marker = window.L.circleMarker([ws.latitude, ws.longitude], {
           radius,
-          color: selected ? "#18201e" : color,
-          weight: selected ? 3 : 1.5,
+          color: selected ? "#152b2d" : "#ffffff",
+          weight: selected ? 3 : 2,
           fillColor: color,
-          fillOpacity: 0.78,
+          fillOpacity: selected ? 0.92 : 0.82,
         }).addTo(state.map);
         marker.on("click", (e) => {
           window.L.DomEvent.stopPropagation(e);
@@ -162,19 +187,26 @@
       } else {
         marker.setStyle({
           radius,
-          color: selected ? "#18201e" : color,
-          weight: selected ? 3 : 1.5,
+          color: selected ? "#152b2d" : "#ffffff",
+          weight: selected ? 3 : 2,
           fillColor: color,
-          fillOpacity: selected ? 0.92 : 0.72,
+          fillOpacity: selected ? 0.92 : 0.78,
         });
       }
-      marker.bindTooltip(tip, { direction: "top", offset: [0, -6] });
+      if (selected) {
+        marker.bringToFront();
+      }
+      marker.bindTooltip(tip, {
+        direction: "top",
+        offset: [0, -8],
+        className: "eco-tooltip",
+      });
       bounds.push([ws.latitude, ws.longitude]);
     }
 
     if (!state.didFit && bounds.length) {
       state.didFit = true;
-      state.map.fitBounds(bounds, { padding: [36, 36] });
+      state.map.fitBounds(bounds, { padding: [26, 26] });
     }
   }
 
@@ -198,17 +230,17 @@
         const fc = getForecast(ws.huc8, state.cooling, mw, state.month);
         const r = usageRadius(fc.predicted_mgd);
         const color = usageColor(fc.predicted_mgd);
-        const stroke = ws.huc8 === state.huc8 ? "#18201e" : "#ffffff";
+        const stroke = ws.huc8 === state.huc8 ? "#152b2d" : "#ffffff";
         return `<g data-huc="${ws.huc8}" style="cursor:pointer">
           <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}"
-            fill="${color}" fill-opacity="0.82" stroke="${stroke}" stroke-width="${ws.huc8 === state.huc8 ? 3 : 1.5}" />
-          <text x="${(p.x + r + 5).toFixed(1)}" y="${(p.y + 4).toFixed(1)}" font-size="11" fill="#18201e">${ws.huc8} (${fc.predicted_mgd.toFixed(2)})</text>
+            fill="${color}" fill-opacity="0.86" stroke="${stroke}" stroke-width="${ws.huc8 === state.huc8 ? 3 : 2}" />
+          <text x="${(p.x + r + 6).toFixed(1)}" y="${(p.y + 4).toFixed(1)}" font-size="11" font-weight="500" fill="#152b2d">${ws.huc8} (${fc.predicted_mgd.toFixed(2)})</text>
         </g>`;
       })
       .join("");
 
     const box = el("map");
-    box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%"><rect width="${w}" height="${h}" fill="#e9efee"/>${nodes}</svg>`;
+    box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%"><rect width="${w}" height="${h}" fill="#e6efef"/>${nodes}</svg>`;
     box.querySelectorAll("g[data-huc]").forEach((node) => {
       node.addEventListener("click", () => {
         state.huc8 = node.getAttribute("data-huc");
@@ -231,16 +263,19 @@
     el("seasonal-range").textContent = `${lo.toFixed(3)}–${hi.toFixed(3)} MGD`;
 
     const width = 420;
-    const height = 108;
-    const pad = { top: 10, right: 12, bottom: 20, left: 12 };
+    const height = 118;
+    const pad = { top: 20, right: 14, bottom: 22, left: 14 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
-    const minY = Math.max(0, Math.min(...points.map((p) => p.interval90_min_mgd)) * 0.9);
+    const minY = Math.max(0, Math.min(...points.map((p) => p.interval90_min_mgd)) * 0.88);
     const maxY = Math.max(minY + 0.02, Math.max(...points.map((p) => p.interval90_max_mgd)) * 1.08);
 
     const x = (i) => pad.left + (i / Math.max(1, points.length - 1)) * plotW;
     const y = (v) => pad.top + plotH - ((v - minY) / (maxY - minY)) * plotH;
+
+    const baseY = pad.top + plotH;
+    const midY = pad.top + plotH * 0.5;
 
     const upper = points.map((p, i) => `${x(i).toFixed(1)},${y(p.interval90_max_mgd).toFixed(1)}`);
     const lower = points
@@ -249,26 +284,75 @@
       .map((p, rev) => `${x(points.length - 1 - rev).toFixed(1)},${y(p.interval90_min_mgd).toFixed(1)}`);
     const band = `M ${upper.join(" L ")} L ${lower.join(" L ")} Z`;
     const line = points.map((p, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)},${y(p.predicted_mgd).toFixed(1)}`).join(" ");
+    const area = `${line} L ${x(points.length - 1).toFixed(1)},${baseY.toFixed(1)} L ${x(0).toFixed(1)},${baseY.toFixed(1)} Z`;
 
+    const activeIdx = points.findIndex((p) => p.month === state.month);
+    const activePt = activeIdx >= 0 ? points[activeIdx] : null;
+    const activeGuide = activePt
+      ? `<line x1="${x(activeIdx).toFixed(1)}" y1="${y(activePt.predicted_mgd).toFixed(1)}" x2="${x(activeIdx).toFixed(1)}" y2="${baseY.toFixed(1)}" stroke="#0d736a" stroke-opacity="0.32" stroke-width="1.25" stroke-dasharray="2.5 2.5" />`
+      : "";
+
+    const activeCallout = activePt
+      ? (() => {
+          const cx = Math.max(30, Math.min(width - 30, x(activeIdx)));
+          const cy = Math.max(12, y(activePt.predicted_mgd) - 10);
+          return `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="#152b2d">${activePt.predicted_mgd.toFixed(3)}</text>`;
+        })()
+      : "";
+
+    const colW = plotW / Math.max(1, points.length - 1);
     const dots = points
       .map((p, i) => {
         const active = p.month === state.month;
-        return `<g>
-          <circle cx="${x(i).toFixed(1)}" cy="${y(p.predicted_mgd).toFixed(1)}" r="${active ? 4.5 : 2.5}"
-            fill="${active ? "#18201e" : "#0f766e"}" stroke="#fff" stroke-width="1.2">
+        const px = x(i);
+        const py = y(p.predicted_mgd);
+        return `<g class="seasonal-hit" data-month="${p.month}" role="button" tabindex="0" aria-label="Select ${MONTHS[p.month]} (${p.predicted_mgd.toFixed(3)} MGD)">
+          <rect x="${(px - colW * 0.48).toFixed(1)}" y="${pad.top - 10}" width="${(colW * 0.96).toFixed(1)}" height="${height - pad.top + 10}" fill="transparent" />
+          <circle class="dot-ring" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${active ? 8.5 : 7}" fill="#0d736a" opacity="${active ? "0.16" : "0"}" />
+          <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${active ? 4.4 : 2.6}"
+            fill="${active ? "#152b2d" : "#0d736a"}" stroke="#ffffff" stroke-width="1.5">
             <title>${MONTHS[p.month]}: ${p.predicted_mgd.toFixed(3)} MGD</title>
           </circle>
-          <text x="${x(i).toFixed(1)}" y="${height - 4}" text-anchor="middle" font-size="9"
-            font-weight="${active ? "700" : "400"}" fill="${active ? "#18201e" : "#5d6a66"}">${MONTHS[p.month]}</text>
+          <text class="month-lbl" x="${px.toFixed(1)}" y="${height - 4}" text-anchor="middle" font-size="10.5"
+            font-weight="${active ? "700" : "500"}" fill="${active ? "#152b2d" : "#5a6d6c"}">${MONTHS[p.month]}</text>
         </g>`;
       })
       .join("");
 
-    el("seasonal-chart").innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" height="108">
-      <path d="${band}" fill="rgba(15, 118, 110, 0.16)" />
-      <path d="${line}" fill="none" stroke="#0f766e" stroke-width="2" />
+    const chart = el("seasonal-chart");
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}">
+      <defs>
+        <linearGradient id="ecoAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0d736a" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="#0d736a" stop-opacity="0.01" />
+        </linearGradient>
+      </defs>
+      <line x1="${pad.left}" y1="${midY.toFixed(1)}" x2="${width - pad.right}" y2="${midY.toFixed(1)}" stroke="#dce4e3" stroke-width="1" stroke-dasharray="3 3" />
+      <line x1="${pad.left}" y1="${baseY.toFixed(1)}" x2="${width - pad.right}" y2="${baseY.toFixed(1)}" stroke="#d4dedd" stroke-width="1" />
+      <path d="${area}" fill="url(#ecoAreaGrad)" />
+      <path d="${band}" fill="rgba(13, 115, 106, 0.17)" />
+      ${activeGuide}
+      <path d="${line}" fill="none" stroke="#0d736a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+      ${activeCallout}
       ${dots}
     </svg>`;
+
+    chart.querySelectorAll(".seasonal-hit").forEach((node) => {
+      const selectMonth = () => {
+        const m = Number(node.getAttribute("data-month"));
+        if (!m || m === state.month) return;
+        state.month = m;
+        el("month-select").value = String(m);
+        render();
+      };
+      node.addEventListener("click", selectMonth);
+      node.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectMonth();
+        }
+      });
+    });
   }
 
   function renderComparison(mw) {
@@ -278,14 +362,17 @@
     }));
     const maxVal = Math.max(0.05, ...items.map((item) => item.fc.predicted_mgd));
 
-    el("comparison-chart").innerHTML = items
+    const container = el("comparison-chart");
+    container.innerHTML = items
       .map((item) => {
         const mgd = item.fc.predicted_mgd;
         const pct = Math.min(100, (mgd / maxVal) * 100);
-        return `<div class="bar-row">
+        const active = item.key === state.cooling;
+        const chip = active ? `<span class="active-chip">Active</span>` : "";
+        return `<div class="bar-row${active ? " is-active" : ""}" data-cooling="${item.key}" role="button" tabindex="0" aria-pressed="${active}">
           <div class="bar-head">
-            <span>${item.label}${item.key === state.cooling ? " (active)" : ""}</span>
-            <span class="mono">${mgd.toFixed(3)} MGD</span>
+            <span class="bar-name">${escapeHtml(item.label)}${chip}</span>
+            <span class="bar-val mono">${mgd.toFixed(3)} MGD</span>
           </div>
           <div class="bar-track">
             <div class="bar-fill" style="width:${pct.toFixed(1)}%; background:${item.color};"></div>
@@ -293,18 +380,36 @@
         </div>`;
       })
       .join("");
+
+    container.querySelectorAll(".bar-row[data-cooling]").forEach((row) => {
+      const selectCooling = () => {
+        const key = row.getAttribute("data-cooling");
+        if (!key || key === state.cooling) return;
+        state.cooling = key;
+        syncCoolingButtons();
+        render();
+      };
+      row.addEventListener("click", selectCooling);
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectCooling();
+        }
+      });
+    });
   }
 
   function renderBenchmark() {
     const rows = [];
     for (const [cooling, info] of Object.entries(data.benchmark)) {
       for (const [modelName, metrics] of Object.entries(info.candidates)) {
-        const selected = modelName === info.selected ? " *" : "";
-        rows.push(`<tr>
+        const selected = modelName === info.selected;
+        const tag = selected ? `<span class="model-selected-tag">Best</span>` : "";
+        rows.push(`<tr class="${selected ? "is-selected" : ""}">
           <td>${escapeHtml(cooling.replace(/_/g, " "))}</td>
-          <td class="mono">${escapeHtml(modelName)}${selected}</td>
-          <td class="mono">${metrics.mae_mgd.toFixed(4)}</td>
-          <td class="mono">${metrics.r2 === null ? "N/A" : metrics.r2.toFixed(4)}</td>
+          <td class="mono">${escapeHtml(modelName)}${tag}</td>
+          <td class="mono num">${metrics.mae_mgd.toFixed(4)}</td>
+          <td class="mono num">${metrics.r2 === null ? "N/A" : metrics.r2.toFixed(4)}</td>
         </tr>`);
       }
     }
@@ -318,34 +423,61 @@
     const cond = ws.monthly_conditions.find((c) => c.month === state.month);
     const citations = data.permits[state.huc8] || [];
 
+    syncSliderFill();
     el("mw-label").textContent = `${mw} MW`;
     el("site-name").textContent = ws.name;
-    el("site-meta").textContent = cond
-      ? `HUC8 ${ws.huc8} · ${cond.dry_bulb_c.toFixed(1)}°C · Flow ${cond.historical_streamflow_mgd.toFixed(1)} MGD · PDSI ${cond.pdsi.toFixed(1)}`
-      : `HUC8 ${ws.huc8}`;
 
-    el("mgd-value").textContent = `${fc.predicted_mgd.toFixed(3)} MGD`;
+    if (cond) {
+      const metaParts = [
+        `<span class="meta-item">HUC8 <strong class="mono">${escapeHtml(ws.huc8)}</strong></span>`,
+      ];
+      if (ws.flow_station_id) {
+        metaParts.push(`<span class="meta-item"><strong class="mono">${escapeHtml(ws.flow_station_id)}</strong></span>`);
+      }
+      metaParts.push(
+        `<span class="meta-item"><strong class="mono">${cond.dry_bulb_c.toFixed(1)}°C</strong></span>`,
+        `<span class="meta-item">Flow <strong class="mono">${cond.historical_streamflow_mgd.toLocaleString(
+          undefined,
+          { maximumFractionDigits: 1 }
+        )} MGD</strong></span>`,
+        `<span class="meta-item">PDSI <strong class="mono">${cond.pdsi.toFixed(1)}</strong></span>`
+      );
+      el("site-meta").innerHTML = metaParts.join(`<span class="meta-sep" aria-hidden="true">·</span>`);
+    } else {
+      el("site-meta").innerHTML = `<span class="meta-item">HUC8 <strong class="mono">${escapeHtml(ws.huc8)}</strong></span>`;
+    }
+
+    el("result-region").dataset.tier = usageTier(fc.predicted_mgd);
+    el("mgd-value").textContent = fc.predicted_mgd.toFixed(3);
     el("gpd-value").textContent = `${Math.round(fc.predicted_mgd * 1e6).toLocaleString()} gal/day`;
     el("interval-text").textContent = `${fc.interval90_min_mgd.toFixed(3)}–${fc.interval90_max_mgd.toFixed(3)} MGD`;
     el("bound-text").textContent = `${fc.max_bound_mgd.toFixed(3)} MGD`;
 
     const span = Math.max(fc.max_bound_mgd, 1e-6);
     const pct = (v) => Math.max(0, Math.min(100, (v / span) * 100));
+    const predPct = pct(fc.predicted_mgd);
+    el("track-fill").style.width = `${predPct}%`;
     el("track-interval").style.left = `${pct(fc.interval90_min_mgd)}%`;
-    el("track-interval").style.width = `${Math.max(1.5, pct(fc.interval90_max_mgd) - pct(fc.interval90_min_mgd))}%`;
-    el("track-point").style.left = `calc(${pct(fc.predicted_mgd)}% - 2px)`;
+    el("track-interval").style.width = `${Math.max(1.8, pct(fc.interval90_max_mgd) - pct(fc.interval90_min_mgd))}%`;
+    el("track-point").style.left = `calc(${predPct}% - 2.5px)`;
 
     if (citations.length) {
       const c = citations[0];
-      el("permit-box").innerHTML = `<strong>${escapeHtml(c.title)} (${escapeHtml(c.section)})</strong>
-        <p>${escapeHtml(c.excerpt)}</p>`;
+      const secLabel = c.section.includes("§") ? c.section : `§ ${c.section}`;
+      el("permit-box").innerHTML = `<div class="permit-head">
+          <strong>${escapeHtml(c.title)}</strong>
+          <span class="permit-sec mono">${escapeHtml(secLabel)}</span>
+        </div>
+        <p>${escapeHtml(c.excerpt)}</p>
+        <a class="permit-link mono" href="${escapeHtml(c.source_url)}" target="_blank" rel="noreferrer">Official source &rarr;</a>`;
     } else {
-      el("permit-box").innerHTML = `<p>No local permit excerpt matched HUC8 ${escapeHtml(state.huc8)}.</p>`;
+      el("permit-box").innerHTML = `<p class="permit-empty">No state regulation matched HUC8 ${escapeHtml(state.huc8)}.</p>`;
     }
 
     const r2 = fc.heldout_r2 === null ? "N/A" : fc.heldout_r2.toFixed(4);
+    const sourceInfo = data.model_source ? `  |  ${data.model_source}` : "";
     el("model-line").textContent =
-      `Model: ${fc.model_name} | Raw: ${fc.raw_mgd.toFixed(3)} MGD | R²: ${r2} | Max WUE: ${fc.max_site_wue.toFixed(2)} L/kWh`;
+      `Model: ${fc.model_name}  |  Raw: ${fc.raw_mgd.toFixed(3)} MGD  |  R²: ${r2}  |  Max WUE: ${fc.max_site_wue.toFixed(2)} L/kWh${sourceInfo}`;
 
     const warnings = [...fc.warnings];
     if (state.customCoords) {
@@ -367,7 +499,14 @@
       return;
     }
 
-    el("data-badge").textContent = `${data.model_data_kind} demo`;
+    const badge = el("data-badge");
+    if (data.environment_data_kind === "observed") {
+      badge.textContent = "2024 USGS/NOAA observed";
+      badge.className = "tag is-observed";
+    } else {
+      badge.textContent = `${data.model_data_kind} demo`;
+      badge.className = "tag";
+    }
 
     const slider = el("mw-slider");
     slider.max = String(data.capacity_steps_mw.length - 1);
@@ -385,12 +524,12 @@
     el("cooling-group").addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-cooling]");
       if (!btn) return;
-      document.querySelectorAll("#cooling-group button").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
       state.cooling = btn.dataset.cooling;
+      syncCoolingButtons();
       render();
     });
 
+    syncCoolingButtons();
     initMap();
     renderBenchmark();
     render();

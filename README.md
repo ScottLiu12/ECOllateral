@@ -37,11 +37,20 @@ $env:ECOLLATERAL_DATA_DIR = (Resolve-Path data/processed/demo).Path
 .venv\Scripts\python -m uvicorn src.api.app:app --reload
 ```
 
-The demo uses synthetic station readings and water-use targets, plus fictional
-permits across six regional watersheds. Forecasts label these sources. No API keys are needed.
-The web demo in `src/web/index.html` is fully static (no running API required) and can be
-opened directly in a browser or deployed to any static host. Regenerate its precomputed
-model bundle with `.venv\Scripts\python -m scripts.export_demo_data`.
+The web interface in `src/web/index.html` is fully static (no running API or API keys
+required) and can be opened directly in a browser or deployed to any static host. Its
+bundled data (`src/web/demo-data.js`) uses 2024 observed USGS streamflow and NOAA
+weather/PDSI records (`data/observed/environment_2024.csv`), official state water
+withdrawal regulations (`data/permits/us_water_regulations.jsonl`), and a model trained
+on the MIT-licensed ACM e-Energy 2024 Water Sustainability WUE dataset. Rebuild those
+artifacts with:
+
+```powershell
+.venv\Scripts\python -m scripts.ingest_real_hubs
+.venv\Scripts\python -m scripts.train_wue_model
+.venv\Scripts\python -m scripts.export_demo_data
+```
+
 When running FastAPI locally, open [the web explorer](http://127.0.0.1:8000/) or
 [interactive API documentation](http://127.0.0.1:8000/docs), or send:
 
