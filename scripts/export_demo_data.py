@@ -14,22 +14,33 @@ from src.models.regression import ForecastModel
 from src.rules.thermodynamic import CoolingType
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REAL_HUBS_DIR = PROJECT_ROOT / "data" / "processed" / "us-hubs"
 DEMO_DIR = PROJECT_ROOT / "data" / "processed" / "demo"
 OUTPUT_PATH = PROJECT_ROOT / "src" / "web" / "demo-data.js"
 CAPACITY_STEPS_MW = (10, 25, 40, 60, 80, 100, 150)
 
 
-def build_demo_bundle(data_dir: Path = DEMO_DIR) -> dict:
-    if not (data_dir / "model.joblib").exists() or not (data_dir / "environment.csv").exists():
-        create_demo(data_dir)
+def resolve_data_dir(data_dir: Path | None = None) -> Path:
+    if data_dir is not None:
+        return data_dir
+    if (REAL_HUBS_DIR / "model.joblib").exists() and (REAL_HUBS_DIR / "environment.csv").exists():
+        return REAL_HUBS_DIR
+    return DEMO_DIR
+
+
+def build_demo_bundle(data_dir: Path | None = None) -> dict:
+    resolved = resolve_data_dir(data_dir)
+    if not (resolved / "model.joblib").exists() or not (resolved / "environment.csv").exists():
+        create_demo(resolved)
 
     resources = ForecastResources(
-        model=ForecastModel.load(data_dir / "model.joblib"),
-        environment=EnvironmentData.load(data_dir / "environment.csv"),
-        permits=PermitStore.load(data_dir / "permits"),
+        model=ForecastModel.load(resolved / "model.joblib"),
+        environment=EnvironmentData.load(resolved / "environment.csv"),
+        permits=PermitStore.load(resolved / "permits"),
     )
 
     watersheds = [item.model_dump() for item in list_watersheds(resources.environment)]
+    env_kinds = sorted({ws["data_kind"] for ws in watersheds})
     forecasts: dict[str, dict] = {}
     permits_by_huc: dict[str, list[dict]] = {}
 
@@ -91,7 +102,9 @@ def build_demo_bundle(data_dir: Path = DEMO_DIR) -> dict:
         }
 
     return {
+        "environment_data_kind": env_kinds[0] if len(env_kinds) == 1 else "mixed",
         "model_data_kind": resources.model.data_kind,
+        "model_source": "ACM e-Energy 2024 Water Sustainability WUE Dataset (2019-2023)",
         "capacity_steps_mw": list(CAPACITY_STEPS_MW),
         "watersheds": watersheds,
         "permits": permits_by_huc,
@@ -105,7 +118,17 @@ def main() -> None:
     payload = "window.DEMO_DATA = " + json.dumps(bundle, separators=(",", ":")) + ";\n"
     OUTPUT_PATH.write_text(payload, encoding="utf-8")
     size_kb = OUTPUT_PATH.stat().st_size / 1024
-    print(f"Wrote static demo bundle to {OUTPUT_PATH} ({size_kb:.1f} KB)")
+    print(f"Wrote static web bundle to {OUTPUT_PATH} ({size_kb:.1f} KB)")
+    for ws in bundle["watersheds"]:
+        huc = ws["huc8"]
+        jan = bundle["forecasts"][huc]["cooling_tower"]["40"]["1"]["predicted_mgd"]
+        jul = bundle["forecasts"][huc]["cooling_tower"]["40"]["7"]["predicted_mgd"]
+        evap_jul = bundle["forecasts"][huc]["direct_evaporative"]["40"]["7"]["predicted_mgd"]
+        permits = len(bundle["permits"][huc])
+        print(
+            f"  {ws['name']} ({huc}): Jan={jan:.3f} MGD, Jul={jul:.3f} MGD, "
+            f"Jul Evap={evap_jul:.3f} MGD, permits={permits}"
+        )
 
 
 if __name__ == "__main__":
