@@ -1,0 +1,41 @@
+{
+  "case_id": "F13",
+  "specification": {
+    "category": "invalid input",
+    "setup_and_input": "Baseline request with huc8 omitted; latitude=38.9; longitude omitted",
+    "expected_outcome": "HTTP 422 with explanatory validation error",
+    "reference": "ForecastRequest paired coordinates validator",
+    "primary_mae_eligible": "no"
+  },
+  "request": {
+    "facility_mw": 40,
+    "cooling_type": "cooling_tower",
+    "huc8": null,
+    "seasonal_target": 7,
+    "latitude": 38.9
+  },
+  "status_code": 422,
+  "response": {
+    "detail": [
+      {
+        "type": "value_error",
+        "loc": [
+          "body"
+        ],
+        "msg": "Value error, latitude and longitude must be supplied together",
+        "input": {
+          "facility_mw": 40,
+          "cooling_type": "cooling_tower",
+          "huc8": null,
+          "seasonal_target": 7,
+          "latitude": 38.9
+        },
+        "ctx": {
+          "error": {}
+        }
+      }
+    ]
+  },
+  "status": "PASS",
+  "judgment": "All specified checks passed"
+}

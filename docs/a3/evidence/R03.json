@@ -1,0 +1,26 @@
+{
+  "request": {
+    "facility_mw": 10001,
+    "cooling_type": "cooling_tower",
+    "huc8": "02070010",
+    "seasonal_target": 7
+  },
+  "status_code": 422,
+  "response": {
+    "detail": [
+      {
+        "type": "less_than_equal",
+        "loc": [
+          "body",
+          "facility_mw"
+        ],
+        "msg": "Input should be less than or equal to 10000",
+        "input": 10001,
+        "ctx": {
+          "le": 10000.0
+        }
+      }
+    ]
+  },
+  "passed": true
+}

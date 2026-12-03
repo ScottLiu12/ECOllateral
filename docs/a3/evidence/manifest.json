@@ -1,0 +1,42 @@
+{
+  "commit": "4114feab1a4bdae199a289bfefa7a75607527e09",
+  "working_tree": "modified; see source_sha256",
+  "utc": "2026-11-29T19:04:53.730312+00:00",
+  "python": "3.12.14",
+  "fixture_seed": 42,
+  "counts": {
+    "PASS": 20
+  },
+  "adversarial_results": {
+    "R01": true,
+    "R02": true,
+    "R03": true,
+    "R04": true
+  },
+  "robustness_acceptance": true,
+  "observed_input_run": "EXECUTED",
+  "measured_consumption_accuracy": "UNVERIFIED: no measured labels",
+  "source_sha256": {
+    "src\\cli.py": "162ac461a57a344439577ce92fd12789962d09cab6d2d4d38d882008c0433590",
+    "src\\demo.py": "6dbf00225d93ff3ff0ad3d2bc65da183f57b811e9eead38f13e25210d08254de",
+    "src\\geography.py": "1f78da05509212bd3d7f353d3b5af78bd1ce691f4ec658c62395b697ca5f53a7",
+    "src\\__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src\\api\\app.py": "6d735b3e6233c0478cffaabae258c90368959ac04bba4e5859f408cc72cda706",
+    "src\\api\\__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src\\grounding\\chunking.py": "c4d0847a380982ca3f2ed120e080392cd631f3e34f4863cb65939ca4ac182110",
+    "src\\grounding\\store.py": "3b9efeee0ef5d20f77448a1fb39582533c364e7f95a1fdbd4121a050322c3c97",
+    "src\\grounding\\__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src\\ingestion\\noaa_client.py": "28a3e97f83b3d8dc8d706ef6299ccbf90a6fe8a14d9a7d4eb17f3030f968dd11",
+    "src\\ingestion\\snapshots.py": "6e09b8e04df5b1a64853e974bde871551627e9e6779397ce0fdf2b3e76e643ec",
+    "src\\ingestion\\usgs_client.py": "dfbd7d9f5c835f0d2a7cb42f155d750373dc3a3c002ac1a384a7913dcfb7304e",
+    "src\\ingestion\\__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src\\models\\evaluation.py": "d0da1a54b2e4d389da230d89b9aabcfe77749b38cc7c5047d9aa629207edad58",
+    "src\\models\\missingness.py": "e4127595ebb3006ecad4bb626f1245103d8ea122550a1d2a60f1a6693db11e2e",
+    "src\\models\\regression.py": "4658a73c5ab8eaa01929cfdabf84a1de611082671e652c06253b262d84c35320",
+    "src\\models\\__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src\\rules\\thermodynamic.py": "7dcc410e71cc4fdfbc1ea621195ca36bcfaf81f41577bc5116d5f9edb35cb482",
+    "src\\rules\\__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "C:\\Users\\Shaun R\\Documents\\projects\\ECOllateral\\scripts\\evaluate_a3.py": "eac21d98d7f28c959cd925bab7cd53a1ce112d3dc541300567ef8f10c52aa73a",
+    "docs\\evaluation\\cases.csv": "8520fb37fa98b527bcb056ca732358cfb031dec85f9d7f4942ffcad84a3ece69"
+  }
+}

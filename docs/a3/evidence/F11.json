@@ -1,0 +1,35 @@
+{
+  "case_id": "F11",
+  "specification": {
+    "category": "invalid input",
+    "setup_and_input": "Baseline request with huc8=123 as a string",
+    "expected_outcome": "HTTP 422 with explanatory validation error",
+    "reference": "ForecastRequest eight-digit HUC constraint",
+    "primary_mae_eligible": "no"
+  },
+  "request": {
+    "facility_mw": 40,
+    "cooling_type": "cooling_tower",
+    "huc8": "123",
+    "seasonal_target": 7
+  },
+  "status_code": 422,
+  "response": {
+    "detail": [
+      {
+        "type": "string_pattern_mismatch",
+        "loc": [
+          "body",
+          "huc8"
+        ],
+        "msg": "String should match pattern '^[0-9]{8}$'",
+        "input": "123",
+        "ctx": {
+          "pattern": "^[0-9]{8}$"
+        }
+      }
+    ]
+  },
+  "status": "PASS",
+  "judgment": "All specified checks passed"
+}

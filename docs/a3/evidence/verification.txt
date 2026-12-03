@@ -1,0 +1,20 @@
+Verification performed November 29, 2026, using the project .venv (Python 3.12.14).
+
+Command: .venv/Scripts/python.exe -m pytest -q
+Result: 55 passed, 1 warning in 14.08s.
+Warning: Starlette TestClient reports deprecation of its httpx transport integration.
+No failing test; dependency migration remains a maintenance item.
+
+Command: .venv/Scripts/python.exe -m ruff check src tests scripts
+Result: All checks passed!
+
+Command: .venv/Scripts/python.exe -m ruff format --check src tests scripts
+Result: 31 files already formatted.
+
+Command: npm run typecheck
+Result: tsc --noEmit, exit code 0.
+
+Command: .venv/Scripts/python.exe -m scripts.evaluate_a3
+Result: {"PASS": 20}; R01-R04 JSON passed=true; observed-input branch completed.
+
+These are recorded tool outcomes, not a claim of measured consumption accuracy.

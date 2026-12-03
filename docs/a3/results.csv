@@ -1,0 +1,21 @@
+case_id,status,actual_result,evidence_path,run_commit,run_time,fixture_seed,reviewer
+F01,PASS,All specified checks passed,evidence/F01.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F02,PASS,All specified checks passed,evidence/F02.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F03,PASS,All specified checks passed,evidence/F03.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F04,PASS,All specified checks passed,evidence/F04.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F05,PASS,All specified checks passed,evidence/F05.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F06,PASS,All specified checks passed,evidence/F06.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F07,PASS,All specified checks passed,evidence/F07.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F08,PASS,All specified checks passed,evidence/F08.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F09,PASS,All specified checks passed,evidence/F09.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F10,PASS,All specified checks passed,evidence/F10.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F11,PASS,All specified checks passed,evidence/F11.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F12,PASS,All specified checks passed,evidence/F12.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F13,PASS,All specified checks passed,evidence/F13.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F14,PASS,All specified checks passed,evidence/F14.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F15,PASS,All specified checks passed,evidence/F15.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F16,PASS,All specified checks passed,evidence/F16.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F17,PASS,All specified checks passed,evidence/F17.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F18,PASS,All specified checks passed,evidence/F18.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F19,PASS,All specified checks passed,evidence/F19.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol
+F20,PASS,All specified checks passed,evidence/F20.json,4114feab1a4bdae199a289bfefa7a75607527e09,2026-11-29T19:04:53.730312+00:00,42,Automated structured protocol

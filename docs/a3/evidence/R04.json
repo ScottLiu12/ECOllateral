@@ -1,0 +1,15 @@
+{
+  "request": {
+    "facility_mw": 40,
+    "cooling_type": "cooling_tower",
+    "huc8": "02070010",
+    "seasonal_target": 7,
+    "latitude": 0,
+    "longitude": 0
+  },
+  "status_code": 422,
+  "response": {
+    "detail": "no representative environmental station within 50 km"
+  },
+  "passed": true
+}

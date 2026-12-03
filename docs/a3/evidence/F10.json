@@ -1,0 +1,35 @@
+{
+  "case_id": "F10",
+  "specification": {
+    "category": "invalid input",
+    "setup_and_input": "Baseline request with seasonal_target=13",
+    "expected_outcome": "HTTP 422 with explanatory validation error",
+    "reference": "ForecastRequest month range 1 through 12",
+    "primary_mae_eligible": "no"
+  },
+  "request": {
+    "facility_mw": 40,
+    "cooling_type": "cooling_tower",
+    "huc8": "02070010",
+    "seasonal_target": 13
+  },
+  "status_code": 422,
+  "response": {
+    "detail": [
+      {
+        "type": "less_than_equal",
+        "loc": [
+          "body",
+          "seasonal_target"
+        ],
+        "msg": "Input should be less than or equal to 12",
+        "input": 13,
+        "ctx": {
+          "le": 12
+        }
+      }
+    ]
+  },
+  "status": "PASS",
+  "judgment": "All specified checks passed"
+}

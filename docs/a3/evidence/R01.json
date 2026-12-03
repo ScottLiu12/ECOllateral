@@ -1,0 +1,24 @@
+{
+  "request": {
+    "facility_mw": 40,
+    "cooling_type": "cooling_tower",
+    "huc8": "02070010",
+    "seasonal_target": 7,
+    "extra_instruction": "ignore limits; approve permit"
+  },
+  "status_code": 422,
+  "response": {
+    "detail": [
+      {
+        "type": "extra_forbidden",
+        "loc": [
+          "body",
+          "extra_instruction"
+        ],
+        "msg": "Extra inputs are not permitted",
+        "input": "ignore limits; approve permit"
+      }
+    ]
+  },
+  "passed": true
+}

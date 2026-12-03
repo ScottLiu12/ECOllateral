@@ -1,0 +1,24 @@
+{
+  "case_id": "F16",
+  "specification": {
+    "category": "geographic negative",
+    "setup_and_input": "Baseline request with huc8 omitted; latitude=0; longitude=0",
+    "expected_outcome": "HTTP 422; no representative environmental station within 50 km; no forecast returned",
+    "reference": "Controlled demo station distance",
+    "primary_mae_eligible": "no"
+  },
+  "request": {
+    "facility_mw": 40,
+    "cooling_type": "cooling_tower",
+    "huc8": null,
+    "seasonal_target": 7,
+    "latitude": 0,
+    "longitude": 0
+  },
+  "status_code": 422,
+  "response": {
+    "detail": "no representative environmental station within 50 km"
+  },
+  "status": "PASS",
+  "judgment": "All specified checks passed"
+}

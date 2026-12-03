@@ -1,0 +1,13 @@
+{
+  "case_id": "F20",
+  "specification": {
+    "category": "robustness outage",
+    "setup_and_input": "Use hydrology_data fixture; keep target complete; set adjacent_a and adjacent_b missing on all dates with PDSI <= -2; invoke analyze_missingness with frozen demo model; rates=[0.10]; repeats=50; seed=42",
+    "expected_outcome": "ValueError identifying unresolved spatial gaps; no completed sensitivity summary silently fabricated",
+    "reference": "Missingness analysis unresolved-gap contract",
+    "primary_mae_eligible": "no"
+  },
+  "exception": "spatial_nearest: unresolved gaps; supply adjacent stations",
+  "status": "PASS",
+  "judgment": "All specified checks passed"
+}

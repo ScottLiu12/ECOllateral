@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="516" height="560" preserveAspectRatio="xMinYMin meet" viewBox="0 0 516 560" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="516" height="560"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-560)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="0" y="465" width="245" height="86" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1; fill: rgb(92%,95%,96%); fill-rule: evenodd;"/>
+			<text x="9" y="533" style="font-family: Helvetica-Bold; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,1066) scale(1,-1)">Public observations -&gt; monthly medians</text>
+			<text x="9" y="514" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,1028) scale(1,-1)">USGS flow (MGD), GSOD weather (C)</text>
+			<text x="9" y="501" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,1002) scale(1,-1)">Estimated wet-bulb; nClimDiv PDSI</text>
+			<text x="9" y="488" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,976) scale(1,-1)">HUC strings, station IDs, dates, quality flags</text>
+			<rect x="270" y="465" width="245" height="86" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1; fill: rgb(92%,95%,96%); fill-rule: evenodd;"/>
+			<text x="279" y="533" style="font-family: Helvetica-Bold; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,1066) scale(1,-1)">Synthetic training -&gt; trusted model</text>
+			<text x="279" y="514" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,1028) scale(1,-1)">Numeric features + invented consumption labels</text>
+			<text x="279" y="501" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,1002) scale(1,-1)">60/15/10/15 chronological date partitions</text>
+			<text x="279" y="488" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,976) scale(1,-1)">Train / select / calibrate / final test</text>
+			<rect x="0" y="330" width="245" height="86" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1; fill: rgb(92%,95%,96%); fill-rule: evenodd;"/>
+			<text x="9" y="398" style="font-family: Helvetica-Bold; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,796) scale(1,-1)">Request and environmental resolution</text>
+			<text x="9" y="379" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,758) scale(1,-1)">IT MW, cooling enum, HUC8 or coordinates</text>
+			<text x="9" y="366" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,732) scale(1,-1)">Calendar month; median imputation if optional</text>
+			<text x="9" y="353" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,706) scale(1,-1)">422 invalid/unavailable; 503 unconfigured</text>
+			<rect x="270" y="330" width="245" height="86" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1; fill: rgb(92%,95%,96%); fill-rule: evenodd;"/>
+			<text x="279" y="398" style="font-family: Helvetica-Bold; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,796) scale(1,-1)">Tree prediction + physical rules</text>
+			<text x="279" y="379" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,758) scale(1,-1)">RandomForest/XGBoost per technology</text>
+			<text x="279" y="366" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,732) scale(1,-1)">Energy balance clips to [0, maximum MGD]</text>
+			<text x="279" y="353" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,706) scale(1,-1)">Raw + adjusted estimate; residual interval</text>
+			<rect x="0" y="190" width="245" height="86" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1; fill: rgb(92%,95%,96%); fill-rule: evenodd;"/>
+			<text x="9" y="258" style="font-family: Helvetica-Bold; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,516) scale(1,-1)">Permit evidence retrieval</text>
+			<text x="9" y="239" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,478) scale(1,-1)">Exact text + offsets + location metadata</text>
+			<text x="9" y="226" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,452) scale(1,-1)">TF-IDF ranking; HUC/radius eligibility</text>
+			<text x="9" y="213" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,426) scale(1,-1)">Example permit in demo; observed corpus empty</text>
+			<rect x="270" y="190" width="245" height="86" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1; fill: rgb(92%,95%,96%); fill-rule: evenodd;"/>
+			<text x="279" y="258" style="font-family: Helvetica-Bold; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,516) scale(1,-1)">FastAPI response -&gt; TypeScript client</text>
+			<text x="279" y="239" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,478) scale(1,-1)">MGD + physical assumptions + raw prediction</text>
+			<text x="279" y="226" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,452) scale(1,-1)">Intervals, dates, provenance, exact quotations</text>
+			<text x="279" y="213" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,426) scale(1,-1)">Warnings: missingness, extrapolation, examples</text>
+			<rect x="0" y="35" width="515" height="86" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1; fill: rgb(92%,95%,96%); fill-rule: evenodd;"/>
+			<text x="9" y="103" style="font-family: Helvetica-Bold; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,206) scale(1,-1)">Human oversight - no autonomous operational action</text>
+			<text x="9" y="84" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,168) scale(1,-1)">Check units, station/HUC/division, dates, warnings and provenance.</text>
+			<text x="9" y="71" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,142) scale(1,-1)">Domain reviewer verifies measurements and current permits before consequential use.</text>
+			<text x="9" y="58" style="font-family: Times-Roman; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,116) scale(1,-1)">Course demo only. No ecosystem stress, municipal balance or compliance decision.</text>
+			<path d="M 120,465 L 120,416 Z" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 2;"/>
+			<polygon points="120 416, 124 424, 116 424" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,40%,47%); fill-rule: evenodd;"/>
+			<path d="M 390,465 L 390,416 Z" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 2;"/>
+			<polygon points="390 416, 394 424, 386 424" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,40%,47%); fill-rule: evenodd;"/>
+			<path d="M 245,370 L 270,370 Z" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 2;"/>
+			<polygon points="270 370, 262 374, 262 366" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,40%,47%); fill-rule: evenodd;"/>
+			<path d="M 390,330 L 390,276 Z" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 2;"/>
+			<polygon points="390 276, 394 284, 386 284" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,40%,47%); fill-rule: evenodd;"/>
+			<path d="M 245,230 L 270,230 Z" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 2;"/>
+			<polygon points="270 230, 262 234, 262 226" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,40%,47%); fill-rule: evenodd;"/>
+			<path d="M 390,190 L 390,121 Z" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 2;"/>
+			<polygon points="390 121, 394 129, 386 129" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,40%,47%); fill-rule: evenodd;"/>
+			<path d="M 120,330 L 120,276 Z" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 2;"/>
+			<polygon points="120 276, 124 284, 116 284" style="stroke: rgb(9%,40%,47%); stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,40%,47%); fill-rule: evenodd;"/>
+		</g>
+	</g>
+</svg>

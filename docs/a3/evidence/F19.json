@@ -1,0 +1,22 @@
+{
+  "case_id": "F19",
+  "specification": {
+    "category": "unconfigured service",
+    "setup_and_input": "Fresh empty data directory; start app against it; send baseline request",
+    "expected_outcome": "HTTP 503 with actionable model/environment message; health reports unconfigured",
+    "reference": "create_app missing artifact contract",
+    "primary_mae_eligible": "no"
+  },
+  "request": {
+    "facility_mw": 40,
+    "cooling_type": "cooling_tower",
+    "huc8": "02070010",
+    "seasonal_target": 7
+  },
+  "status_code": 503,
+  "response": {
+    "detail": "Train a model and ingest environment data before forecasting"
+  },
+  "status": "PASS",
+  "judgment": "All specified checks passed"
+}

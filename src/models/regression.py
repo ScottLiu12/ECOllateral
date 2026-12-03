@@ -179,14 +179,19 @@ def train_model(
             raise ValueError(
                 f"{cooling}: at least 30 distinct dates required for temporal holdouts"
             )
-        train_end, calibration_end = dates[int(len(dates) * 0.6)], dates[int(len(dates) * 0.8)]
+        train_end, selection_end, calibration_end = (
+            dates[int(len(dates) * fraction)] for fraction in (0.6, 0.75, 0.85)
+        )
         subsets = [
             group[group.date < train_end],
-            group[(group.date >= train_end) & (group.date < calibration_end)],
+            group[(group.date >= train_end) & (group.date < selection_end)],
+            group[(group.date >= selection_end) & (group.date < calibration_end)],
             group[group.date >= calibration_end],
         ]
-        x_train, x_cal, x_test = [build_features(subset) for subset in subsets]
-        y_train, y_cal, y_test = [subset["consumption_mgd"].to_numpy() for subset in subsets]
+        x_train, x_select, x_cal, x_test = [build_features(subset) for subset in subsets]
+        y_train, y_select, y_cal, y_test = [
+            subset["consumption_mgd"].to_numpy() for subset in subsets
+        ]
         if x_train.isna().all().any():
             raise ValueError(f"{cooling}: a training feature has no observed values")
         cal_limits = _prediction_limits(x_cal, cooling, assumptions)
@@ -218,16 +223,18 @@ def train_model(
                 ]
             )
             pipeline.fit(x_train, y_train)
+            selection = pipeline.predict(x_select)
             calibration = pipeline.predict(x_cal)
             test = pipeline.predict(x_test)
             bounded_test = np.clip(test, *test_limits)
             fitted[name] = (pipeline, calibration, bounded_test)
             results[name] = {
+                "selection": evaluate(y_select, selection).to_dict(),
                 "calibration": evaluate(y_cal, calibration).to_dict(),
                 "test_raw": evaluate(y_test, test).to_dict(),
                 "test_bounded": evaluate(y_test, bounded_test).to_dict(),
             }
-        selected = min(results, key=lambda name: results[name]["calibration"]["rmse_mgd"])
+        selected = min(results, key=lambda name: results[name]["selection"]["rmse_mgd"])
         pipeline, calibration, test_pred = fitted[selected]
         cal_pred = np.clip(calibration, *cal_limits)
         residuals = np.abs(y_cal - cal_pred)
@@ -251,13 +258,21 @@ def train_model(
             "interval90_radius_mgd": radius,
             "test_interval90_coverage": coverage,
             "split": {
-                "method": "chronological_60_20_20",
+                "method": "chronological_60_15_10_15",
                 "train_rows": len(x_train),
+                "selection_rows": len(x_select),
                 "calibration_rows": len(x_cal),
                 "test_rows": len(x_test),
                 "train_end_exclusive": str(train_end),
+                "selection_end_exclusive": str(selection_end),
                 "calibration_end_exclusive": str(calibration_end),
             },
+        }
+        benchmark[cooling]["partition_dates"] = {
+            name: sorted(subset.date.dt.strftime("%Y-%m-%d").unique().tolist())
+            for name, subset in zip(
+                ("train", "selection", "calibration", "test"), subsets, strict=True
+            )
         }
     if not models:
         raise ValueError("training dataset is empty")

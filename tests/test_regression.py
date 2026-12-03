@@ -72,6 +72,21 @@ def test_imputer_fits_training_period_only(fitted_model, training_records):
     assert list(build_features(facility()).columns) == FEATURE_COLUMNS
 
 
+def test_selection_calibration_and_test_dates_are_disjoint(fitted_model):
+    for report in fitted_model.benchmark.values():
+        dates = report["partition_dates"]
+        partitions = [set(dates[name]) for name in ("train", "selection", "calibration", "test")]
+        for first, second in zip(partitions, partitions[1:], strict=False):
+            assert first and second and max(first) < min(second)
+        assert sum(map(len, partitions)) == len(set.union(*partitions))
+        selected = min(
+            report["candidates"],
+            key=lambda name: report["candidates"][name]["selection"]["rmse_mgd"],
+        )
+        assert report["selected"] == selected
+        assert report["split"]["method"] == "chronological_60_15_10_15"
+
+
 def test_invalid_targets_and_features(training_records):
     data = training_records.copy()
     data.loc[0, "consumption_mgd"] = -1

@@ -1,0 +1,2 @@
+month,dry_bulb_c,wet_bulb_c,historical_streamflow_mgd,pdsi,huc8,latitude,longitude,data_kind,source_period_start,source_period_end,flow_station_id,noaa_station_id,climate_division,weather_record_count,streamflow_record_count
+7,26.555555555555557,22.061202038409828,937.1594900612879,0.7,02070008,38.949777777777776,-77.12763888888888,observed,2024-07-01,2024-07-31,USGS-01646500,72403093738,4401,31,31

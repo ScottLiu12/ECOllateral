@@ -19,11 +19,12 @@ There is no external embedding or language-model service.
   dry air cooling excludes evaporative assistance. Defaults are assumptions, not
   universal ASHRAE limits. Freezing and low wet-bulb depression produce warnings.
 - Train RandomForest and XGBoost separately for each cooling type. Entire dates stay
-  together in chronological 60/20/20 training, calibration, and test partitions.
+  together in chronological 60/15/10/15 training, selection, calibration, and test partitions.
   Only training data fit the median imputer. Flow and PDSI can be missing.
-- Select by calibration RMSE. Absolute bounded calibration errors set the nominal
+- Select by selection-partition RMSE. Absolute bounded calibration errors set the nominal
   90% range, using a finite-sample quantile. Reusing calibration data for selection
-  and range sizing is a known limitation; time dependence also weakens coverage claims.
+  and range sizing was fixed for A3 by using separate partitions. Time dependence
+  still weakens coverage claims, and this split does not isolate facilities.
 - Preserve raw predictions and flag physical clipping, missing inputs, extrapolation,
   and synthetic models. R² is undefined for constant targets and is not confidence.
   Synthetic accuracy and sensitivity results do not validate real facilities.
