@@ -1,0 +1,13 @@
+cooling_type,huc8,hub,n_points,mae_mgd,rmse_mgd,signed_bias_mgd,cov90_pct,cov90_hits,mae_40mw_mgd,cov90_40mw_hits
+cooling_tower,02070008,Northern Virginia — Potomac (Loudoun),84,0.005732,0.007543,-0.000818,100.0,84,0.00432,12
+cooling_tower,05060001,Central Ohio — Upper Scioto (Columbus),84,0.006036,0.008401,-0.001694,96.43,81,0.004776,12
+cooling_tower,07100008,Central Iowa — Des Moines,84,0.026298,0.08672,0.021716,88.1,74,0.016278,11
+cooling_tower,12030102,"Dallas-Fort Worth — Trinity, TX",84,0.007073,0.009069,-0.004604,96.43,81,0.005934,12
+cooling_tower,15060106,"Phoenix Metro — Lower Salt, AZ",84,0.005214,0.006773,0.000435,98.81,83,0.003864,12
+cooling_tower,17070105,"Mid-Columbia — The Dalles, OR",84,0.004446,0.005765,-0.001014,100.0,84,0.00364,12
+direct_evaporative,02070008,Northern Virginia — Potomac (Loudoun),84,0.005866,0.009243,-0.001619,89.29,75,0.009614,7
+direct_evaporative,05060001,Central Ohio — Upper Scioto (Columbus),84,0.005154,0.008461,-0.00148,94.05,79,0.009156,9
+direct_evaporative,07100008,Central Iowa — Des Moines,84,0.005942,0.009334,0.000898,90.48,76,0.009986,8
+direct_evaporative,12030102,"Dallas-Fort Worth — Trinity, TX",84,0.013724,0.01962,-0.001264,73.81,62,0.014718,9
+direct_evaporative,15060106,"Phoenix Metro — Lower Salt, AZ",84,0.011895,0.017563,0.001751,78.57,66,0.021183,5
+direct_evaporative,17070105,"Mid-Columbia — The Dalles, OR",84,0.005705,0.009432,-0.001702,89.29,75,0.011186,8

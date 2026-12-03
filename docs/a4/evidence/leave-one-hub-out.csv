@@ -1,0 +1,13 @@
+held_out_huc8,held_out_city,hub,cooling_type,selected_model,n_points,mae_mgd,rmse_mgd,signed_bias_mgd,cov90_pct,cov90_hits
+02070008,Ashburn,Northern Virginia — Potomac (Loudoun),cooling_tower,xgboost,84,0.008403,0.011673,0.000664,90.48,76
+02070008,Ashburn,Northern Virginia — Potomac (Loudoun),direct_evaporative,xgboost,84,0.004456,0.006661,0.001451,98.81,83
+12030102,Dallas,"Dallas-Fort Worth — Trinity, TX",cooling_tower,random_forest,84,0.006721,0.008615,-0.003351,97.62,82
+12030102,Dallas,"Dallas-Fort Worth — Trinity, TX",direct_evaporative,xgboost,84,0.01282,0.0196,0.007788,86.9,73
+05060001,Columbus,Central Ohio — Upper Scioto (Columbus),cooling_tower,random_forest,84,0.00865,0.011491,0.000872,95.24,80
+05060001,Columbus,Central Ohio — Upper Scioto (Columbus),direct_evaporative,xgboost,84,0.0037,0.005748,0.002658,100.0,84
+17070105,Portland,"Mid-Columbia — The Dalles, OR",cooling_tower,random_forest,84,0.004892,0.006128,0.00046,100.0,84
+17070105,Portland,"Mid-Columbia — The Dalles, OR",direct_evaporative,random_forest,84,0.003597,0.005233,0.00248,100.0,84
+07100008,Des-Moines,Central Iowa — Des Moines,cooling_tower,xgboost,84,0.019773,0.068145,0.011444,80.95,68
+07100008,Des-Moines,Central Iowa — Des Moines,direct_evaporative,xgboost,84,0.003723,0.006306,0.000885,100.0,84
+15060106,Phoenix,"Phoenix Metro — Lower Salt, AZ",cooling_tower,random_forest,84,0.008657,0.011992,0.004683,91.67,77
+15060106,Phoenix,"Phoenix Metro — Lower Salt, AZ",direct_evaporative,random_forest,84,0.019978,0.040445,0.002859,66.67,56

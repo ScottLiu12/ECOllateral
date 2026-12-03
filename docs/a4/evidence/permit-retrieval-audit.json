@@ -1,0 +1,104 @@
+{
+  "corpus_size_chunks": 6,
+  "positive_hubs_total": 6,
+  "positive_exact_matches": 6,
+  "verbatim_fidelity_matches": 6,
+  "negative_out_of_area_total": 3,
+  "negative_zero_leak_passed": 3,
+  "cross_jurisdiction_leaks_total": 0,
+  "cases": [
+    {
+      "huc8": "02070008",
+      "expected_doc": "va-9vac25-200-30",
+      "returned_docs": [
+        "va-9vac25-200-30"
+      ],
+      "top_score": 0.238,
+      "exact_match": true,
+      "verbatim_excerpt": true,
+      "cross_jurisdiction_leak": false
+    },
+    {
+      "huc8": "15060106",
+      "expected_doc": "az-ars-45-632",
+      "returned_docs": [
+        "az-ars-45-632"
+      ],
+      "top_score": 0.0907,
+      "exact_match": true,
+      "verbatim_excerpt": true,
+      "cross_jurisdiction_leak": false
+    },
+    {
+      "huc8": "12030102",
+      "expected_doc": "tx-water-code-11-121",
+      "returned_docs": [
+        "tx-water-code-11-121"
+      ],
+      "top_score": 0.1478,
+      "exact_match": true,
+      "verbatim_excerpt": true,
+      "cross_jurisdiction_leak": false
+    },
+    {
+      "huc8": "05060001",
+      "expected_doc": "oh-orc-1521-16",
+      "returned_docs": [
+        "oh-orc-1521-16"
+      ],
+      "top_score": 0.132,
+      "exact_match": true,
+      "verbatim_excerpt": true,
+      "cross_jurisdiction_leak": false
+    },
+    {
+      "huc8": "07100008",
+      "expected_doc": "ia-567-iac-50-1",
+      "returned_docs": [
+        "ia-567-iac-50-1"
+      ],
+      "top_score": 0.2445,
+      "exact_match": true,
+      "verbatim_excerpt": true,
+      "cross_jurisdiction_leak": false
+    },
+    {
+      "huc8": "17070105",
+      "expected_doc": "or-ors-537-130",
+      "returned_docs": [
+        "or-ors-537-130"
+      ],
+      "top_score": 0.102,
+      "exact_match": true,
+      "verbatim_excerpt": true,
+      "cross_jurisdiction_leak": false
+    },
+    {
+      "huc8": "99999999",
+      "expected_doc": null,
+      "returned_docs": [],
+      "top_score": 0.0,
+      "exact_match": true,
+      "verbatim_excerpt": null,
+      "cross_jurisdiction_leak": false
+    },
+    {
+      "huc8": "01010001",
+      "expected_doc": null,
+      "returned_docs": [],
+      "top_score": 0.0,
+      "exact_match": true,
+      "verbatim_excerpt": null,
+      "cross_jurisdiction_leak": false
+    },
+    {
+      "huc8": "18090203",
+      "expected_doc": null,
+      "returned_docs": [],
+      "top_score": 0.0,
+      "exact_match": true,
+      "verbatim_excerpt": null,
+      "cross_jurisdiction_leak": false
+    }
+  ]
+}

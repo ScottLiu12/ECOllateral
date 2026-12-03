@@ -1,0 +1,15 @@
+{
+  "generated_at_utc": "2026-12-03T22:21:10.271550+00:00",
+  "git_head": "fc6e984e38965c1ed483f323c27a18cb29a9eaff",
+  "python_version": "3.12.14",
+  "seed": 42,
+  "artifacts_sha256": {
+    "backtest-2023-by-capacity.csv": "0dcb25a6daaf035dcbba967ba5cecea3b594dd6aae983681c5b3098aea92181c",
+    "backtest-2023-by-hub.csv": "b29fd3132455632182a5c8aa27905fde93fbd43da4990a1bd0fb4e514eefe68b",
+    "backtest-2023-overall.json": "c75cba7195f9617850092b5915a9ed9b360558c8b8b36daaa59207df6cb952de",
+    "leave-one-hub-out.csv": "13a7e8838e96dde4a978632dea9e07cfdfb3580334049319a1bb8a06e1defcb5",
+    "permit-retrieval-audit.json": "ba1a4a51f95b68baec8a4bf840c0c6ed7fe75c4935837b651805a17297f5f092",
+    "projections-2025-2026-validation.csv": "d65a08203639838204e2c03c3907133a209cedd97351c8229e26a76bfe6c4c61",
+    "us-hubs-benchmark-summary.json": "91bdffe6e5bf2283928ddc869f461ccc6777f81f06d9ea65d4cbf316e777462d"
+  }
+}

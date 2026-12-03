@@ -1,0 +1,144 @@
+{
+  "cooling_tower": {
+    "n_points": 504,
+    "mae_mgd": 0.009133,
+    "rmse_mgd": 0.036077,
+    "signed_bias_mgd": 0.002337,
+    "r2": 0.993253,
+    "cov90_hits": 487,
+    "cov90_pct": 96.63,
+    "top_5_outliers": [
+      {
+        "huc8": "07100008",
+        "hub": "Central Iowa \u2014 Des Moines",
+        "cooling_type": "cooling_tower",
+        "facility_mw": 150,
+        "month": 2,
+        "dry_bulb_c": 1.53,
+        "predicted_mgd": 1.178173,
+        "actual_mgd": 0.584292,
+        "error_mgd": 0.593881,
+        "abs_error_mgd": 0.593881
+      },
+      {
+        "huc8": "07100008",
+        "hub": "Central Iowa \u2014 Des Moines",
+        "cooling_type": "cooling_tower",
+        "facility_mw": 100,
+        "month": 2,
+        "dry_bulb_c": 1.53,
+        "predicted_mgd": 0.763256,
+        "actual_mgd": 0.389528,
+        "error_mgd": 0.373728,
+        "abs_error_mgd": 0.373728
+      },
+      {
+        "huc8": "07100008",
+        "hub": "Central Iowa \u2014 Des Moines",
+        "cooling_type": "cooling_tower",
+        "facility_mw": 80,
+        "month": 2,
+        "dry_bulb_c": 1.53,
+        "predicted_mgd": 0.565616,
+        "actual_mgd": 0.311622,
+        "error_mgd": 0.253994,
+        "abs_error_mgd": 0.253994
+      },
+      {
+        "huc8": "07100008",
+        "hub": "Central Iowa \u2014 Des Moines",
+        "cooling_type": "cooling_tower",
+        "facility_mw": 60,
+        "month": 2,
+        "dry_bulb_c": 1.53,
+        "predicted_mgd": 0.427355,
+        "actual_mgd": 0.233717,
+        "error_mgd": 0.193638,
+        "abs_error_mgd": 0.193638
+      },
+      {
+        "huc8": "07100008",
+        "hub": "Central Iowa \u2014 Des Moines",
+        "cooling_type": "cooling_tower",
+        "facility_mw": 40,
+        "month": 2,
+        "dry_bulb_c": 1.53,
+        "predicted_mgd": 0.294471,
+        "actual_mgd": 0.155811,
+        "error_mgd": 0.13866,
+        "abs_error_mgd": 0.13866
+      }
+    ]
+  },
+  "direct_evaporative": {
+    "n_points": 504,
+    "mae_mgd": 0.008048,
+    "rmse_mgd": 0.01308,
+    "signed_bias_mgd": -0.000569,
+    "r2": 0.998872,
+    "cov90_hits": 433,
+    "cov90_pct": 85.91,
+    "top_5_outliers": [
+      {
+        "huc8": "12030102",
+        "hub": "Dallas-Fort Worth \u2014 Trinity, TX",
+        "cooling_type": "direct_evaporative",
+        "facility_mw": 40,
+        "month": 3,
+        "dry_bulb_c": 16.11,
+        "predicted_mgd": 0.364648,
+        "actual_mgd": 0.299299,
+        "error_mgd": 0.065349,
+        "abs_error_mgd": 0.065349
+      },
+      {
+        "huc8": "15060106",
+        "hub": "Phoenix Metro \u2014 Lower Salt, AZ",
+        "cooling_type": "direct_evaporative",
+        "facility_mw": 40,
+        "month": 3,
+        "dry_bulb_c": 16.39,
+        "predicted_mgd": 0.359286,
+        "actual_mgd": 0.297754,
+        "error_mgd": 0.061532,
+        "abs_error_mgd": 0.061532
+      },
+      {
+        "huc8": "12030102",
+        "hub": "Dallas-Fort Worth \u2014 Trinity, TX",
+        "cooling_type": "direct_evaporative",
+        "facility_mw": 60,
+        "month": 2,
+        "dry_bulb_c": 11.81,
+        "predicted_mgd": 0.388492,
+        "actual_mgd": 0.446357,
+        "error_mgd": -0.057865,
+        "abs_error_mgd": 0.057865
+      },
+      {
+        "huc8": "15060106",
+        "hub": "Phoenix Metro \u2014 Lower Salt, AZ",
+        "cooling_type": "direct_evaporative",
+        "facility_mw": 60,
+        "month": 1,
+        "dry_bulb_c": 11.67,
+        "predicted_mgd": 0.390062,
+        "actual_mgd": 0.446289,
+        "error_mgd": -0.056227,
+        "abs_error_mgd": 0.056227
+      },
+      {
+        "huc8": "12030102",
+        "hub": "Dallas-Fort Worth \u2014 Trinity, TX",
+        "cooling_type": "direct_evaporative",
+        "facility_mw": 80,
+        "month": 2,
+        "dry_bulb_c": 11.81,
+        "predicted_mgd": 0.545616,
+        "actual_mgd": 0.595143,
+        "error_mgd": -0.049527,
+        "abs_error_mgd": 0.049527
+      }
+    ]
+  }
+}

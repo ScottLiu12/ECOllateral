@@ -1,0 +1,25 @@
+year,cooling_type,huc8,hub,n_all_points,all_cap_mae_mgd,all_cap_cov_pct,n_40mw_months,mae_40mw_mgd,cov_40mw_hits,missed_months_40mw
+2025,cooling_tower,02070008,Northern Virginia — Potomac (Loudoun),84,0.088131,73.81,12,0.068317,9,"1,2,12"
+2025,cooling_tower,05060001,Central Ohio — Upper Scioto (Columbus),84,0.108895,75.0,12,0.0641,9,"1,2,12"
+2025,cooling_tower,07100008,Central Iowa — Des Moines,84,0.012286,89.29,12,0.006308,11,12
+2025,cooling_tower,12030102,"Dallas-Fort Worth — Trinity, TX",84,0.009404,86.9,12,0.004875,12,
+2025,cooling_tower,15060106,"Phoenix Metro — Lower Salt, AZ",84,0.006768,91.67,12,0.004092,12,
+2025,cooling_tower,17070105,"Mid-Columbia — The Dalles, OR",84,0.0082,91.67,12,0.0049,12,
+2025,direct_evaporative,02070008,Northern Virginia — Potomac (Loudoun),84,0.008177,86.9,12,0.004875,11,8
+2025,direct_evaporative,05060001,Central Ohio — Upper Scioto (Columbus),84,0.008339,86.9,12,0.004308,12,
+2025,direct_evaporative,07100008,Central Iowa — Des Moines,84,0.037585,85.71,12,0.0218,11,4
+2025,direct_evaporative,12030102,"Dallas-Fort Worth — Trinity, TX",84,0.053665,66.67,12,0.035133,10,"3,12"
+2025,direct_evaporative,15060106,"Phoenix Metro — Lower Salt, AZ",84,0.027667,58.33,12,0.020317,7,"1,2,3,7,8"
+2025,direct_evaporative,17070105,"Mid-Columbia — The Dalles, OR",84,0.003855,95.24,12,0.004158,11,4
+2026,cooling_tower,02070008,Northern Virginia — Potomac (Loudoun),77,0.099583,72.73,11,0.064236,9,"1,2"
+2026,cooling_tower,05060001,Central Ohio — Upper Scioto (Columbus),77,0.09109,75.32,11,0.056682,9,"1,2"
+2026,cooling_tower,07100008,Central Iowa — Des Moines,77,0.044803,81.82,11,0.026291,10,2
+2026,cooling_tower,12030102,"Dallas-Fort Worth — Trinity, TX",77,0.008319,87.01,11,0.004509,11,
+2026,cooling_tower,15060106,"Phoenix Metro — Lower Salt, AZ",77,0.009422,88.31,11,0.005136,11,
+2026,cooling_tower,17070105,"Mid-Columbia — The Dalles, OR",77,0.009778,90.91,11,0.005027,11,
+2026,direct_evaporative,02070008,Northern Virginia — Potomac (Loudoun),77,0.0468,88.31,11,0.028573,10,3
+2026,direct_evaporative,05060001,Central Ohio — Upper Scioto (Columbus),77,0.00664,88.31,11,0.0031,11,
+2026,direct_evaporative,07100008,Central Iowa — Des Moines,77,0.011062,83.12,11,0.007745,9,"4,6"
+2026,direct_evaporative,12030102,"Dallas-Fort Worth — Trinity, TX",77,0.051452,70.13,11,0.033618,9,"2,8"
+2026,direct_evaporative,15060106,"Phoenix Metro — Lower Salt, AZ",77,0.028984,46.75,11,0.020473,6,"1,2,3,4,6"
+2026,direct_evaporative,17070105,"Mid-Columbia — The Dalles, OR",77,0.002268,100.0,11,0.001855,11,
