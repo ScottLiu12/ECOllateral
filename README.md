@@ -6,7 +6,7 @@ gallons (MGD), combines USGS/NOAA observations with physical limits, and retriev
 location-matched permit quotations. It does not yet calculate municipal reserves or a
 validated ecosystem stress score.
 
-The project uses Python, FastAPI, pandas, RandomForest/XGBoost, and word matching for permits.
+The project uses Python, FastAPI, pandas, RandomForest/XGBoost, and TF-IDF-based permit passage retrieval with geographic eligibility filtering.
 A static web interface lives in `src/web/` alongside the FastAPI backend and TypeScript client;
 there is no hosted AI service or API key required.
 [Data contracts](docs/data-contracts.md) describe inputs, units, and splits.
