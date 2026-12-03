@@ -1,0 +1,421 @@
+% Springer Nature Lecture Notes in Computer Science (LNCS) format
+% Citation style: IEEEtran numbered references per Assignment 4 specification
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\usepackage{microtype}
+\usepackage{enumitem}
+
+\graphicspath{{figures/}}
+\renewcommand\UrlFont{\color{blue}\rmfamily\urlstyle{rm}}
+\newcommand{\code}[1]{{\small\path{#1}}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% IEEE-style bracketed reference labels [1], [2], ... within LNCS layout
+\makeatletter
+\renewenvironment{thebibliography}[1]
+     {\section*{\refname}
+      \def\@biblabel##1{[##1]}
+      \small
+      \list{\@biblabel{\@arabic\c@enumiv}}%
+           {\settowidth\labelwidth{\@biblabel{#1}}%
+            \leftmargin\labelwidth
+            \advance\leftmargin\labelsep
+            \usecounter{enumiv}%
+            \let\p@enumiv\@empty
+            \renewcommand\theenumiv{\@arabic\c@enumiv}}%
+      \sloppy\clubpenalty4000\widowpenalty4000%
+      \sfcode`\.\@m}
+     {\def\@noitemerr
+       {\@latex@warning{Empty `thebibliography' environment}}%
+      \endlist}
+\makeatother
+
+% Balanced float spacing for clean 12-page LNCS pagination
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{2pt}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.80}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.75}
+
+\begin{document}
+
+\title{ECOllateral: A Physics-Bounded, Conformal, and Geographically Grounded Prototype for Data Center Cooling-Water Estimation}
+\titlerunning{ECOllateral: Physics-Bounded Data Center Cooling-Water Estimation}
+
+\author{Shaun\inst{1} \and Troy\inst{1} \and Scott Liu\inst{1}}
+\authorrunning{Shaun, Troy, and S. Liu}
+
+\institute{CSCI 4150, Fall 2026\\
+\email{\{raskshaun, troy4560\}@gmail.com}, \texttt{github.com/ScottLiu12}}
+
+\maketitle
+
+\begin{abstract}
+Rapid data center expansion has heightened municipal concern over evaporative cooling-water demand, yet regional planners rarely have transparent, physically bounded, jurisdiction-aware screening tools. We present \textbf{ECOllateral} (Path~A: AI Prototype/System), a hybrid system estimating daily on-site cooling-water consumption in million US gallons per day (MGD), pairing predictions with split-conformal 90\% intervals and latent-heat bounds, and retrieving geographically eligible state withdrawal statutes verbatim. Across three milestones---from a synthetic prototype, through an adversarial readiness review fixing calibration leakage, to a six-hub U.S. system ingesting 2024--2026 USGS/NOAA/ERA5 observations and trained on 2019--2022 ACM e-Energy WUE curves---we evaluate accuracy, calibration, spatial transfer, missingness, behavioral contracts, and regulatory grounding. On an unseen 2023 backtest ($n=504$/tech), ECOllateral achieves 0.0091~MGD MAE for cooling towers (96.6\% coverage) and 0.0080~MGD MAE for direct evaporative cooling (85.9\% coverage); symbolic clipping corrects 55/452 physical-bound violations on 2022 test rows; and HUC8 pre-filtering yields 6/6 verbatim statutory matches with zero cross-jurisdiction leaks. Evaluation also exposes four failure modes: capacity heteroscedasticity, a sub-freezing economizer cliff driving winter errors, a 66.7\% Leave-One-Hub-Out desert coverage drop (Phoenix), and a 60.3\% spatial-imputation breakdown under biased donors.
+
+\par\smallskip\noindent\textbf{GitHub Repository:} \url{https://github.com/ScottLiu12/ECOllateral} (zero-backend static web demo at \code{src/web/index.html}).
+
+\keywords{Cooling-water forecasting \and Physics-informed machine learning \and Split conformal prediction \and Geographic regulatory grounding \and AI semantics.}
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Expanding cloud and AI infrastructure places evaporative cooling demand under growing scrutiny from water utilities, watershed planners, and sustainability researchers~\cite{li2025making}. A single 40--100~MW facility using cooling towers or direct evaporative cooling can evaporate hundreds of thousands of gallons per day during summer peaks~\cite{ashrae2023ch20}. Yet stakeholders face a persistent evidence gap: private facility meters are rarely public, unconstrained ML models can emit physically impossible or overconfident forecasts under climate shift, and LLM summaries of water law risk hallucinating thresholds or conflating jurisdictions.
+
+\textbf{ECOllateral} began with a broad regional question: \emph{how might new development affect local watershed conditions and seasonal water reserves?} Through empirical investigation, we narrowed the implemented prototype to the component responsibly groundable with public scientific data: \textbf{estimating daily on-site evaporative cooling consumption (MGD)}, bounded by latent-heat thermodynamics, paired with split-conformal intervals, and accompanied by verbatim, jurisdiction-eligible state withdrawal statutes. The prototype explicitly does \emph{not} compute municipal reserves, grid-electricity water, returned blowdown, or ecological stress scores.
+
+\subsubsection{Central Research Claims.}
+We organize our investigation around four falsifiable claims:
+\begin{itemize}[leftmargin=*, topsep=2pt, itemsep=1pt]
+  \item \textbf{C1 (Accuracy \& Physical Validity):} Technology-specific tree ensembles constrained by a latent-heat evaporation envelope achieve MAE $<0.05$~MGD against held-out weather-driven WUE curves across six U.S. hubs while detecting and clipping physically invalid raw outputs.
+  \item \textbf{C2 (Calibration \& Generalization Limits):} Disjoint chronological selection and calibration removes selection optimism, yet a constant homoscedastic conformal radius still under-covers under capacity heteroscedasticity, freezing-cliff discontinuities, and unseen extreme climates.
+  \item \textbf{C3 (Missingness Boundaries):} Drought streamflow gap-filling stability depends on donor representativeness and hydrological feature coupling; biased donors degrade spatial filling below acceptance thresholds and complete donor outages require fail-fast refusal.
+  \item \textbf{C4 (Grounded Regulatory Context):} Deterministic jurisdictional filtering \emph{before} TF-IDF ranking yields verbatim statutory excerpts with zero cross-jurisdiction leakage without fabricating legal compliance decisions.
+\end{itemize}
+
+\subsubsection{Contributions.}
+Following Path~A, we contribute: (1)~a reproducible hybrid system spanning USGS/NOAA/ERA5 ingestion, 60/15/10/15 training, symbolic bounds, split-conformal intervals, TF-IDF grounding, FastAPI/TypeScript APIs, and a static six-hub web explorer; (2)~an evidence-driven evolution record across three milestones; (3)~an explicit semantic audit; and (4)~a comprehensive evaluation (2023 backtest, Leave-One-Hub-Out spatial CV, 2025--2026 checks, missingness, 20 contracts, and 4 red-team probes) surfacing concrete failure modes.
+
+% ============================================================================
+\section{Background and Related Work}
+\label{sec:background}
+
+ECOllateral bridges five AI and hydrological modeling domains.
+
+\subsubsection{Data Center Water Footprint and WUE Modeling.}
+Li et al.~\cite{li2025making} quantified direct (on-site cooling) and indirect (power-generation) water footprints of AI workloads, motivating transparent Water Usage Effectiveness ($\text{WUE}$, L/kWh) accounting standardized by ASHRAE~\cite{ashrae2023ch20,ashrae2024ch40}. Sen Gupta et al.~\cite{sengupta2024dataset} published the MIT-licensed ACM e-Energy 2024 Water Sustainability Dataset pairing hourly U.S. city weather with modeled cooling-tower (fixed-approach) and direct-evaporative (fixed-cold-water) WUE. ECOllateral uses this dataset for 2019--2022 training and unseen 2023 backtesting across six hubs while retaining \code{model_data_kind} as \texttt{"synthetic"} because modeled WUE curves are not private metered logs.
+
+\subsubsection{Physics-Informed ML and Conformal Intervals.}
+Physics-informed ML~\cite{karniadakis2021physics} embeds physical laws via loss penalties or constraint projection. For tabular cooling curves with sharp economizer cutoffs, RandomForest~\cite{breiman2001random} and XGBoost~\cite{chen2016xgboost} provide low-cost, inspectable regression. Unlike silent post-processing, ECOllateral clips raw predictions to a wet-bulb latent-heat envelope while preserving raw values and violation warnings. Beyond $R^2$ fit scores, split conformal prediction~\cite{lei2018distribution} offers distribution-free finite-sample coverage under exchangeability on a disjoint calibration split, though its constant radius motivates heteroscedastic extensions like Conformalized Quantile Regression (CQR)~\cite{romano2019conformalized}.
+
+\subsubsection{Hydrological Grounding and Extractive Retrieval.}
+Environmental grounding integrates USGS Water Data OGC API streamflow~\cite{usgs2026ogc}, NOAA GSOD weather~\cite{noaa2026gsod}, NOAA nClimDiv PDSI~\cite{noaa2026nclimdiv}, Open-Meteo ERA5 reanalysis backfill~\cite{openmeteo2026era5}, and Stull's sea-level wet-bulb approximation~\cite{stull2011wetbulb}. Standard Retrieval-Augmented Generation (RAG)~\cite{lewis2020rag} pairs retrieval with generative LLMs, risking legal hallucination or cross-jurisdiction blending. Guided by model-card transparency~\cite{mitchell2019model}, ECOllateral rejects generative legal synthesis in favor of deterministic geographic pre-filtering and scikit-learn TF-IDF~\cite{pedregosa2011scikit} verbatim quotation.
+
+% ============================================================================
+\section{Project Evolution and Design Decisions}
+\label{sec:evolution}
+
+ECOllateral evolved through three evidence-driven iterations between October and December 2026; Table~\ref{tab:decisions} summarizes every major keep--reject--change--defer decision.
+
+\subsubsection{Phase 1: Mid-Semester Synthetic Prototype (A2, October 2026).}
+The initial prototype tested pipeline coherence using a seed-42 generator (\code{src/demo.py}, 1,600 rows/tech, 5--80~MW), a 60/20/20 split, a FAISS TF-IDF store over fictional permits, and five investigations (E1--E5). Three failures reshaped our design: (i)~E5 exposed 88.29\% (CT) and 87.99\% (DE) coverage because the middle 20\% partition was reused for selection and calibration; (ii)~E2 showed biased donors collapsed spatial stability to \textbf{60.3\%} (vs.\ 98.6\% for linear time interpolation); and (iii)~FAISS added unnecessary complexity for small corpora.
+
+\subsubsection{Phase 2: Readiness Review and Adversarial Hardening (A3, November 2026).}
+We refactored \texttt{train\_model} to a disjoint chronological \textbf{60/15/10/15} split with training-only imputation and date manifests; replaced FAISS with direct scikit-learn TF-IDF cosine scoring; and ran 20 frozen behavior contracts (\texttt{F01}--\texttt{F20}: 20/20 PASS) plus four adversarial probes (\texttt{R01}--\texttt{R04}). Live July 2024 ingestion (\texttt{USGS-01646500}, HUC~\texttt{02070008}, GSOD~\texttt{72403093738}) succeeded, but observed Potomac flow (937.16~MGD) triggered \code{outside_training_feature_range}, motivating strict separation of environment vs.\ model provenance; \texttt{R02} exposed that 10,000~MW returned HTTP~200 with a warning rather than refusal.
+
+\subsubsection{Phase 3: Multi-Hub Observed System and WUE Grounding (Final A4, December 2026).}
+We scaled ingestion (\code{scripts/ingest_real_hubs.py}) to six U.S. hubs across 2024--2026 (adding Open-Meteo ERA5 backfill), curated six verified state withdrawal statutes~\cite{va9vac25,azars45,txwater11,ohorc1521,ia567iac,orors537}, and retrained on 2019--2022 ACM e-Energy 2024 WUE curves (5--200~MW, 3,000 rows/tech) with unseen 2023 backtesting and 2025--2030 projections checked against 2025--2026 observations. Outputs were exported to a static Leaflet/SVG explorer (\code{src/web/index.html}), removing the air-cooled toggle so 0~MGD evaporative demand is not misread as zero total site use.
+
+\begin{table}[t]
+\centering
+\caption{Evidence-driven keep--reject--change--defer decisions across A2, A3, and Final A4.}
+\label{tab:decisions}
+\scriptsize
+\renewcommand{\arraystretch}{0.95}
+\begin{tabularx}{\textwidth}{@{}L{1.95cm}L{1.05cm}L{2.85cm}Y@{}}
+\toprule
+\textbf{Decision Area} & \textbf{Action} & \textbf{Empirical Trigger} & \textbf{Final Rationale} \\
+\midrule
+60/20/20 split & \textbf{Change} & A2 E5: $\sim$88\% cov.\ \& selection/cal.\ reuse & Disjoint chronological 60/15/10/15 split with saved partition dates. \\
+FAISS index & \textbf{Reject} & Refactor audit; small permit corpus & Direct scikit-learn TF-IDF dot products remove native dependency. \\
+RF vs.\ XGBoost & \textbf{Keep} & A2/A3: XGB won; A4 WUE: RF won CT & Retain per-tech 15\% selection (RF wins CT; XGBoost wins DE). \\
+Physics bounds & \textbf{Keep} & A2 E3 + A4: 55/452 DE clips cut MAE & Clip post-hoc to $[0, W_{\max}]$; retain raw value and warning flag. \\
+LLM summaries & \textbf{Reject} & Legal hallucination \& jurisdiction risk & Pre-filtered HUC8/50~km TF-IDF verbatim quotes; zero compliance claims. \\
+Air-cooled UI & \textbf{Change} & Semantic audit (Dec.\ 2026) & Kept in API tests, removed from web UI so 0~MGD evap.\ $\neq$ zero site use. \\
+\texttt{data\_kind} tag & \textbf{Keep} & WUE curves $\neq$ private facility meters & Preserve \texttt{model\_data\_kind="synthetic"} vs.\ \texttt{"observed"} environment. \\
+Neural / municipal & \textbf{Defer} & No metered logs or return-flow data & Defer until measured facility data and regional water balances exist. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Final System Architecture and Semantic Representations}
+\label{sec:architecture}
+
+\subsection{Component Architecture and Mathematical Formulation}
+
+Figure~\ref{fig:arch} depicts the three-layer architecture linking agency ingestion, hybrid neuro-symbolic estimation and grounding, and verified interfaces gated by human oversight.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.91\textwidth]{fig1_architecture.pdf}
+\caption{Original ECOllateral system architecture and semantic representation flow. Agency observations, 60/15/10/15 tree models, latent-heat bounds, split-conformal intervals, and pre-filtered verbatim statutory quotes stay separated until assembled under explicit provenance and human oversight.}
+\label{fig:arch}
+\end{figure}
+
+\subsubsection{Multi-Agency Ingestion and Monthly Snapshots.}
+\code{scripts/ingest_real_hubs.py} downloads daily mean USGS discharge (parameter \texttt{00060}, stat \texttt{00003}, scaled by $0.64631689\text{ MGD/cfs}$), NOAA GSOD temperature/dew point (estimating $T_{wb}$ via Stull's equation~\cite{stull2011wetbulb} with $T_{wb}\le T_{db}$), and NOAA nClimDiv monthly PDSI. Missing recent GSOD days are backfilled from Open-Meteo ERA5~\cite{openmeteo2026era5} with explicit \texttt{ERA5-} station IDs. Daily records aggregate into monthly medians (\code{environment_{2024,2025,2026}.csv}) retaining station IDs, quality flags, and record counts.
+
+\subsubsection{Per-Technology Regression and Split-Conformal Calibration.}
+Each cooling type $c$ trains an independent pipeline (\code{src/models/regression.py}) on six features $\mathbf{x} = [P_{\text{IT}}, T_{db}, T_{wb}, Q_{\text{flow}}, \text{PDSI}, s(m)]^\top$, with $s(m)=\tfrac{1}{2}(1+\cos(2\pi(m-7)/12))$ peaking in July. Distinct dates split chronologically 60/15/10/15 into $\mathcal{D}_{\text{tr}}, \mathcal{D}_{\text{sel}}, \mathcal{D}_{\text{cal}}, \mathcal{D}_{\text{te}}$. A median imputer with missingness indicators fits strictly on $\mathcal{D}_{\text{tr}}$. RandomForest (180 trees, \texttt{min\_samples\_leaf=2}) and XGBoost (240 trees, \texttt{max\_depth=4}, $\eta=0.06$) compete on $\mathcal{D}_{\text{sel}}$ RMSE; bounded calibration residuals $r_i = |y_i - \tilde{f}_c(\mathbf{x}_i)|$ on $\mathcal{D}_{\text{cal}}$ ($n_{\text{cal}}=|\mathcal{D}_{\text{cal}}|$) define the split-conformal 90\% radius~\cite{lei2018distribution}:
+\begin{equation}
+\hat{q}_{0.9,c} = \text{Quantile}_{\min(1,\,\lceil 0.9(n_{\text{cal}}+1)\rceil/n_{\text{cal}})}\!\left(\{r_i\}_{i\in\mathcal{D}_{\text{cal}}}\right),
+\label{eq:conformal}
+\end{equation}
+producing intervals $[\max(0,\tilde{y}-\hat{q}_{0.9,c}),\,\min(W_{\max},\tilde{y}+\hat{q}_{0.9,c})]$.
+
+\subsubsection{Symbolic Thermodynamic Envelope.}
+Every raw estimate $\hat{y}$ passes through \code{src/rules/thermodynamic.py} under explicit screening defaults ($\text{PUE}=1.2$, utilization $u=1.0$, max evaporative fraction $\alpha_{\max}=1.0$):
+\begin{equation}
+Q_{\text{th}} = 24{,}000\, P_{\text{IT}} u\,\text{PUE}\;\text{[kWh/d]}, \quad
+h_{fg}(T_{wb}) = 2501 - 2.361\max(0, T_{wb}),
+\label{eq:thermal}
+\end{equation}
+\begin{equation}
+W_{\max} = \frac{3600\,\alpha_{\max}\,Q_{\text{th}}}{h_{fg}(T_{wb})\cdot 3{,}785{,}411.784}\;\text{[MGD]}, \quad
+\tilde{y} = \operatorname{clip}(\hat{y},\, 0,\, W_{\max}),
+\label{eq:bounds}
+\end{equation}
+where $h_{fg}$ is in kJ/kg. For \texttt{air\_cooled}, $W_{\max}=0$. Any clip preserves \code{raw_prediction_mgd} and appends \code{constraint_violation}; sub-freezing ($T_{wb}<0^\circ$C) and humid ($T_{db}-T_{wb}<3^\circ$C) regimes emit design-review warnings.
+
+\subsubsection{Regulatory Grounding and Interfaces.}
+\code{src/grounding/store.py} builds a 1--2 gram TF-IDF index (4,096 features) and ranks cosine similarity strictly \emph{after} deterministic HUC8 membership or Haversine radius filtering. Matching passages are quoted verbatim; absent matches emit \code{no_regulatory_grounding}. FastAPI (\code{src/api/app.py}) enforces \texttt{extra="forbid"} Pydantic schemas, while \code{scripts/export_demo_data.py} bundles forecasts, 2023 backtests, and 2019--2030 trends into a static Leaflet/SVG explorer (\code{src/web/index.html}) with 50~km nearest-station click resolution.
+
+\subsection{Making Semantics Visible: Representations and Semantic Loss}
+\label{sec:semantics}
+
+Table~\ref{tab:semantics} audits how meaning is represented, transformed, and potentially lost across layers. Two semantic hazards are central. First, \textbf{dual provenance} (separating \code{environment_data_kind} = \texttt{"observed"} from \code{model_data_kind} = \texttt{"synthetic"}) prevents mistaking observed-weather inputs through a WUE-trained model for metered facility validation. Second, \textbf{monthly median aggregation} creates a Jensen-type discontinuity loss ($f(\operatorname{med}(T))\neq\operatorname{med}(f(T))$) whenever a winter month straddles the $T_{wb}\approx 0^\circ$C economizer cliff, collapsing bimodal daily water use into an unrepresentative point evaluation.
+
+\begin{table}[t]
+\centering
+\caption{Semantic representation audit across ECOllateral's data, modeling, and regulatory layers.}
+\label{tab:semantics}
+\scriptsize
+\renewcommand{\arraystretch}{0.95}
+\begin{tabularx}{\textwidth}{@{}L{1.65cm}L{2.2cm}L{2.55cm}Y@{}}
+\toprule
+\textbf{Layer} & \textbf{Representation} & \textbf{Semantic Role} & \textbf{Ambiguity / Semantic Loss Risk} \\
+\midrule
+Facility input & \texttt{facility\_mw} (IT), \texttt{cooling\_type} & Sets thermal load via PUE and cooling regime & Confusing site MW with IT MW shifts bounds by $\text{PUE}$; schema accepts 10,000~MW past training range. \\
+Meteorology & $T_{db}$, Stull $T_{wb}$ ($^\circ$C), ERA5 & Drives psychrometric evaporation and $h_{fg}$ & Stull assumes sea level; ERA5 grid cells differ from airport GSOD microclimates. \\
+Hydrology & \texttt{huc8} (8-char str), $Q_{\text{flow}}$, PDSI & Links watershed identity, flow, and drought & Single gauge $\neq$ allocable supply; division $\neq$ HUC8; 50~km nearest match can cross divides. \\
+Snapshot & Monthly medians & Historical seasonal scenario vector & Nonlinear threshold distortion near $T_{wb}\approx 0^\circ$C: $f(\operatorname{med}(T))\neq\operatorname{med}(f(T))$. \\
+Forecast \& PI & Legacy \texttt{stress\_mgd}, $\pm\hat{q}_{0.9}$ & On-site cooling MGD proxy \& 90\% band & Legacy field name ``stress'' invites overreach; constant $\hat{q}_{0.9}$ loses conditional coverage across scales. \\
+Permits & TF-IDF, HUC8 mask, quote & Jurisdiction-eligible statutory reporting context & Does not parse numerical caps or legal exemptions; empty results never imply approval. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Experimental Setup and Evaluation Methodology}
+\label{sec:setup}
+
+All final evidence is reproduced by \code{scripts/evaluate_a4.py} into SHA-256-manifested files under \code{docs/a4/evidence/}, complementing frozen A2 (\code{docs/a2/evidence/}) and A3 (\code{docs/a3/evidence/}) artifacts.
+
+\subsubsection{Datasets and Six-Hub Coverage.}
+We evaluate four datasets: (1)~seed-42 synthetic fixture (1,600 rows/tech, 5--80~MW; 365-day multi-station streamflow); (2)~ACM e-Energy 2024 WUE dataset~\cite{sengupta2024dataset} across six U.S. hubs---2019--2022 daily medians sampled to 3,000 rows/tech across 5--200~MW for 60/15/10/15 training ($1{,}815/422/311/452$ rows), with all 12 months of unseen \textbf{2023} held out for backtesting; (3)~observed 2024 (72 rows), 2025 (72 rows), and Jan--Nov 2026 (66 rows) USGS/NOAA/ERA5 monthly snapshots (Table~\ref{tab:hubs}); and (4)~six verified state water withdrawal statutes mapped to those hubs.
+
+\begin{table}[t]
+\centering
+\caption{Six U.S. data center hubs ingested for 2024--2026, agency identifiers, ACM e-Energy city mapping, and verified state regulations.}
+\label{tab:hubs}
+\scriptsize
+\renewcommand{\arraystretch}{0.95}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabularx}{\textwidth}{@{}L{2.5cm}L{1.15cm}L{1.75cm}L{1.5cm}L{0.65cm}Y@{}}
+\toprule
+\textbf{Hub (WUE City)} & \textbf{HUC8} & \textbf{USGS Gauge} & \textbf{NOAA GSOD} & \textbf{Div.} & \textbf{Verified State Regulation} \\
+\midrule
+N.\ Virginia (Ashburn) & \texttt{02070008} & \texttt{USGS-01646500} & \texttt{72403093738} & 4404 & VA 9VAC25-200-30(A)(1)~\cite{va9vac25} \\
+Phoenix (Phoenix) & \texttt{15060106} & \texttt{USGS-09512165} & \texttt{72278023183} & 0206 & AZ A.R.S.\ \S~45-632~\cite{azars45} \\
+Dallas-FW (Dallas) & \texttt{12030102} & \texttt{USGS-08049500} & \texttt{72259003927} & 4103 & TX Water Code \S~11.121~\cite{txwater11} \\
+C.\ Ohio (Columbus) & \texttt{05060001} & \texttt{USGS-03227500} & \texttt{72428014821} & 3305 & OH ORC \S~1521.16(A)~\cite{ohorc1521} \\
+C.\ Iowa (Des Moines) & \texttt{07100008} & \texttt{USGS-05485500} & \texttt{72546014933} & 1305 & IA 567 IAC 50.1~\cite{ia567iac} \\
+Mid-Col.\ (Portland) & \texttt{17070105} & \texttt{USGS-14105700} & \texttt{72698024229} & 3506 & OR ORS \S~537.130(1)~\cite{orors537} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Evaluation Protocols and Baselines.}
+Each claim maps to a dedicated protocol: (1)~\textbf{Model Comparison (C1)}: RF, XGBoost, and a training-median baseline on chronological test sets (MAE vs.\ 0.05~MGD contract target; RMSE, $R^2$ as fit diagnostic, raw vs.\ clipped MAE/clip counts); (2)~\textbf{2023 Backtest \& Leave-One-Hub-Out (LOHO) Spatial CV (C1, C2)}: evaluate the 2019--2022 model on unseen 2023 monthly WUE across 6 hubs $\times$ 12 months $\times$ 7 capacities ($\{10,25,40,60,80,100,150\}$~MW, $n=504$/tech), plus 6-fold LOHO training on five hubs (2019--2022) and testing on the unseen sixth hub in 2023 ($n=84$/hub/tech); (3)~\textbf{2025--2026 Projection Audit (C2)}: fit 2019--2024 deseasonalized warming trends (clamped to $[-0.15,0.35]^\circ$C/yr dry-bulb, $[-0.10,0.25]^\circ$C/yr wet-bulb), widen intervals by $\sqrt{1+0.22(y-2024)}$, and validate against 2025 (12~mo) and 2026 (11~mo) observed-weather runs; (4)~\textbf{Missingness Stress Tests (C3)}: 10/25/40\% drought streamflow masking ($\text{PDSI}\le -2$, 121 dates, 50 paired repeats) against a 95\% $\pm 0.05$~MGD criterion, plus 40\% biased-donor stress (20 repeats) and all-donor outage (\texttt{F20}); and (5)~\textbf{Contracts, Red-Teaming \& Grounding (C4)}: 20 frozen behavior cases (\texttt{F01}--\texttt{F20}), 4 red-team probes (\texttt{R01}--\texttt{R04}), 9-case state regulation audit (6 eligible + 3 out-of-area HUCs), and CI checks (59 \texttt{pytest} tests, Ruff, TypeScript \texttt{tsc}).
+
+% ============================================================================
+\section{Results and Analysis}
+\label{sec:results}
+
+\subsection{Model Comparison and Milestone Progression}
+
+Table~\ref{tab:benchmark} and Figure~\ref{fig:evolution}(b) compare held-out performance across milestones. On the final ACM e-Energy 2024 WUE dataset ($n_{\text{te}}=452$/tech, May--Dec.\ 2022), both selected models reduce MAE by $>98\%$ relative to training-median baselines (CT: 0.00861 vs.\ 0.53362~MGD; DE: 0.00902 vs.\ 0.51095~MGD), well below 0.05~MGD.
+
+\begin{table}[t]
+\centering
+\caption{Held-out test benchmarks across milestones (MAE and RMSE in MGD; A2 60/20/20 synthetic, A3 60/15/10/15 synthetic, Final A4 60/15/10/15 ACM e-Energy 2024 WUE). Bold denotes selected candidate; \emph{Clips} counts test predictions adjusted by symbolic bounds.}
+\label{tab:benchmark}
+\scriptsize
+\renewcommand{\arraystretch}{0.94}
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+\textbf{Milestone \& Tech.} & \textbf{Model} & \textbf{$n$} & \textbf{MAE} & \textbf{RMSE} & \textbf{$R^2$} & \textbf{Cov90} & \textbf{Clips} \\
+\midrule
+A2 Synth.\ CT & RF & 333 & 0.00489 & 0.00619 & 0.9965 & --- & 0 \\
+A2 Synth.\ CT & \textbf{XGBoost} & 333 & \textbf{0.00367} & \textbf{0.00458} & 0.9981 & 88.29\% & 0 \\
+A3 Synth.\ CT & Med./\textbf{XGB} & 252 & 0.0813/\textbf{0.0035} & ---/\textbf{0.0043} & 0.9984 & 94.84\% & 0 \\
+A3 Synth.\ DE & Med./\textbf{XGB} & 249 & 0.0631/\textbf{0.0033} & ---/\textbf{0.0041} & 0.9971 & 88.76\% & 0 \\
+\midrule
+A4 WUE CT & Median & 452 & 0.53362 & 0.61178 & --- & --- & 0 \\
+A4 WUE CT & \textbf{RF} & 452 & \textbf{0.00861} & \textbf{0.01354} & 0.9995 & 91.37\% & 0 \\
+A4 WUE CT & XGBoost & 452 & 0.00979 & 0.01654 & 0.9993 & --- & --- \\
+A4 WUE DE & Median & 452 & 0.51095 & 0.63148 & --- & --- & 0 \\
+A4 WUE DE & RF & 452 & 0.00970 & 0.02426 & 0.9981 & --- & --- \\
+A4 WUE DE & \textbf{XGBoost} & 452 & \textbf{0.00902} & \textbf{0.02393} & 0.9981 & 88.94\% & \textbf{55} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three diagnostic findings stand out. First, \textbf{model selection reversed on real-weather WUE data}: RandomForest outperformed XGBoost on A4 cooling towers (selection RMSE 0.0121 vs.\ 0.0504~MGD; test MAE 0.00861 vs.\ 0.00979~MGD) because bagging smoothed the sharp sub-freezing cutoff better than boosted trees. Second, \textbf{symbolic physics actively improved real-weather predictions}: raw XGBoost violated physical bounds on \textbf{55/452 (12.2\%)} A4 direct-evaporative test rows---53 negative outputs ($<0$~MGD) and 2 upper-bound overshoots ($>W_{\max}$)---and clipping lowered MAE from 0.00928 to 0.00902~MGD (supporting C1). Third, \textbf{feature importances reveal hydrological decoupling}: \texttt{facility\_mw} (68.6\% CT; 41.5\% DE) and \texttt{wet\_bulb\_c} (31.1\% CT; 58.0\% DE) account for $>99.6\%$ of model importance, while streamflow, PDSI, and seasonal factor sum to $<0.3\%$ because published WUE curves depend purely on psychrometrics and IT load.
+
+\subsection{2023 Held-Out Temporal Backtest and LOHO Spatial Generalization}
+
+Table~\ref{tab:hubs_results} and Figure~\ref{fig:backtest_loho} contrast 2023 temporal backtesting against unseen-hub LOHO generalization. Pooled across 504 unseen 2023 points per technology, cooling towers achieve 0.00913~MGD MAE (RMSE 0.0361, $R^2=0.9933$, coverage 96.63\%) and direct evaporative achieves 0.00805~MGD MAE (RMSE 0.0131, $R^2=0.9989$, coverage 85.91\%).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig2_backtest_and_loho.pdf}
+\caption{(a) 2023 held-out temporal backtest MAE and 90\% coverage labels across six hubs ($n=84$/hub/tech). (b) Leave-One-Hub-Out (LOHO) unseen-hub 90\% coverage when training on 5 hubs (2019--2022) and testing on the 6th hub in 2023: Phoenix desert shift drops direct-evaporative coverage to 66.7\%.}
+\label{fig:backtest_loho}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Per-hub 2023 temporal backtest ($n=84$/hub/tech) vs.\ Leave-One-Hub-Out (LOHO) unseen-watershed generalization across all 7 capacities (10--150~MW).}
+\label{tab:hubs_results}
+\scriptsize
+\renewcommand{\arraystretch}{0.95}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{\textbf{2023 Temporal Backtest}} & \multicolumn{4}{c}{\textbf{Leave-One-Hub-Out (Unseen Hub)}} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+\textbf{Hub} & \multicolumn{2}{c}{\textbf{Cooling Tower}} & \multicolumn{2}{c}{\textbf{Direct Evap.}} & \multicolumn{2}{c}{\textbf{Cooling Tower}} & \multicolumn{2}{c}{\textbf{Direct Evap.}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9}
+ & MAE & Cov90 & MAE & Cov90 & MAE & Cov90 & MAE & Cov90 \\
+\midrule
+N.\ Virginia & 0.0057 & 100.0\% & 0.0059 & 89.3\% & 0.0084 & 90.5\% & 0.0045 & 98.8\% \\
+Central Ohio & 0.0060 & 96.4\% & 0.0052 & 94.0\% & 0.0087 & 95.2\% & 0.0037 & 100.0\% \\
+Des Moines & 0.0263 & 88.1\% & 0.0059 & 90.5\% & 0.0198 & \textbf{81.0\%} & 0.0037 & 100.0\% \\
+Dallas-FW & 0.0071 & 96.4\% & 0.0137 & \textbf{73.8\%} & 0.0067 & 97.6\% & 0.0128 & 86.9\% \\
+Phoenix, AZ & 0.0052 & 98.8\% & 0.0119 & \textbf{78.6\%} & 0.0087 & 91.7\% & \textbf{0.0200} & \textbf{66.7\%} \\
+Mid-Columbia & 0.0044 & 100.0\% & 0.0057 & 89.3\% & 0.0049 & 100.0\% & 0.0036 & 100.0\% \\
+\midrule
+\textbf{Pooled / Mean} & \textbf{0.0091} & \textbf{96.6\%} & \textbf{0.0080} & \textbf{85.9\%} & \textbf{0.0095} & \textbf{92.7\%} & \textbf{0.0080} & \textbf{92.1\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+LOHO testing confirms C2: temperate hubs inside the five-hub climate hull retain 90.5--100\% unseen-hub coverage, whereas holding out \textbf{Phoenix, AZ} (hot desert extreme) pushes direct-evaporative MAE to 0.0200~MGD (RMSE 0.0404~MGD, $5.5\times$ Mid-Columbia) and collapses 90\% coverage to \textbf{66.7\% (56/84)}. Holding out \textbf{Des Moines, IA} (coldest winter) drops cooling-tower coverage to \textbf{81.0\% (68/84)} (RMSE 0.0681~MGD). Tree models cannot extrapolate past training leaf ranges, breaking conformal exchangeability at unseen climate extremes.
+
+\subsection{Error Analysis and Unexpected Behavior}
+
+Residual inspection across 2023 and 2025--2026 isolates four failure mechanisms (Figure~\ref{fig:errors}):
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig3_heteroscedasticity_and_cliff.pdf}
+\caption{(a) Capacity-stratified 2023 backtest MAE and 90\% coverage, exposing heteroscedastic distortion under a constant conformal radius. (b) 2025 observed-weather 40~MW cooling-tower consumption vs.\ 2019--2024 projections: Phoenix tracks 12/12 inside the band while Northern Virginia drops near zero during Jan/Feb/Dec cold snaps crossing $T_{wb}<0^\circ$C.}
+\label{fig:errors}
+\end{figure}
+
+\begin{enumerate}[leftmargin=*, topsep=2pt, itemsep=1pt]
+  \item \textbf{Heteroscedasticity vs.\ Constant Radius:} Cooling-tower MAE grows $4.9\times$ from 10~MW (0.00374~MGD, 98.6\% cov.) to 150~MW (0.01820~MGD, 94.4\% cov.; 100~MW 90.3\%), yet split conformal applies one additive radius ($\pm 0.0209$~MGD CT; $\pm 0.0179$~MGD DE). Direct evaporative under-covers at 100~MW (83.3\%), 150~MW (81.9\%), hot hubs (Dallas 73.8\%, Phoenix 78.6\%), and hits an XGBoost split-boundary dip at 40~MW (63.9\% cov., MAE 0.01264~MGD during $\sim 16^\circ$C spring transitions).
+  \item \textbf{Sub-Freezing Economizer Discontinuity:} All top-five 2023 cooling-tower outliers occur in \textbf{Des Moines February ($T_{db}=1.53^\circ$C)}---e.g., 150~MW predicted 1.178 vs.\ actual 0.584~MGD ($+0.594$~MGD error). Because February mixed freezing (0~MGD) and mild days, feeding the monthly median temperature into a discontinuous tree triggered the full above-freezing branch ($f(\operatorname{med}(T))\neq\operatorname{med}(f(T))$).
+  \item \textbf{2025--2026 Cold-Snap Projection Divergence:} At 40~MW CT, Dallas, Phoenix, and Mid-Columbia stay \textbf{12/12 (2025)} and \textbf{11/11 (2026)} inside widened trend bands (MAE 0.0041--0.0051~MGD), whereas Northern Virginia (9/12 in 2025, MAE 0.0683; 9/11 in 2026, MAE 0.0642) and Central Ohio (9/12 in 2025, MAE 0.0641; 9/11 in 2026, MAE 0.0567) miss \emph{exclusively in winter} (Jan/Feb/Dec 2025; Jan/Feb 2026) when actual cold snaps ($T_{wb}=-1.1$ to $-6.1^\circ$C) crossed the economizer cliff (Figure~\ref{fig:errors}(b)). Des Moines's raw 6-year warming slope ($+0.494^\circ$C/yr) needed clamping to $0.35^\circ$C/yr, and Phoenix DE hit only 7/12 (2025) and 6/11 (2026) at 40~MW.
+  \item \textbf{Insufficient Hot-Drought Slices:} Only 3 CT and 6 DE rows met $\text{PDSI}\le -3, T_{db}\ge 30^\circ$C in A3 (all underpredicted), and only 14 CT (11/14 underpredicted, bias $-0.0053$~MGD) and 8 DE rows met it in A4---too few for a drought-reliability claim.
+\end{enumerate}
+
+\subsection{Missingness, Behavioral Contracts, Red-Teaming, and Grounding}
+
+Figure~\ref{fig:evolution}(a) summarizes C3. Across 10/25/40\% drought masking with unbiased synthetic donors (50 paired repeats), both spatial and temporal filling keep 100\% of changes within $\pm 0.05$~MGD (variance $3.3\times 10^{-9}$ to $4.1\times 10^{-8}\text{ MGD}^2$)---an easy regime due to donor similarity and weak streamflow coupling. Under a biased donor at 40\% masking (20 repeats), spatial nearest-neighbor stability collapses to \textbf{60.3\%} (variance $0.239\text{ MGD}^2$, FAIL), while retrospective linear interpolation retains \textbf{98.6\%} ($0.00026\text{ MGD}^2$) but requires future observations. Under total donor outage (\texttt{F20}), the analyzer fails fast with \texttt{ValueError}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig4_missingness_and_evolution.pdf}
+\caption{(a) Drought streamflow missingness audit: unbiased synthetic donors achieve 100\% stability across 10--40\% masking, whereas a biased donor drops spatial filling to 60.3\%. (b) RF vs.\ XGBoost held-out test MAE across milestones (stars denote selected model), highlighting RF overtaking XGBoost on real-weather cooling-tower WUE.}
+\label{fig:evolution}
+\end{figure}
+
+Table~\ref{tab:contracts} consolidates contracts, red-team probes, grounding, and CI. All 20 frozen behavior contracts pass (\texttt{F01}--\texttt{F20}); \texttt{R01}, \texttt{R03}, and \texttt{R04} return HTTP~422, while \texttt{R02} remains open (10,000~MW returns HTTP~200 with warning). On verified statutes, HUC8 pre-filtering achieves \textbf{6/6 exact verbatim matches}, \textbf{3/3 empty out-of-area probes}, and \textbf{0 cross-jurisdiction leaks} (C4). All 59 \texttt{pytest} tests, Ruff, and TypeScript checks pass.
+
+\begin{table}[t]
+\centering
+\caption{Behavioral contracts, adversarial probes, verified regulation retrieval audit, and CI checks.}
+\label{tab:contracts}
+\scriptsize
+\renewcommand{\arraystretch}{0.95}
+\begin{tabularx}{\textwidth}{@{}L{2.55cm}L{2.15cm}L{1.55cm}Y@{}}
+\toprule
+\textbf{Verification Suite} & \textbf{Scope} & \textbf{Outcome} & \textbf{Key Finding / Boundary} \\
+\midrule
+Contracts (\texttt{F01}--\texttt{F20}) & 20 frozen API/model cases & \textbf{20/20 PASS} & Bounded outputs, imputation/outage guards, and provenance flags verified on seed-42 fixture. \\
+Red-team \texttt{R01,R03,R04} & Prompt field, 10,001~MW, $(0,0)$ & \textbf{3/3 HTTP 422} & Strict schema (\texttt{extra="forbid"}), numeric cap, and 50~km check reject invalid calls. \\
+Red-team \texttt{R02} (Open) & 10,000~MW vs.\ 5--200~MW train & \textbf{200 + warn} & Emits \texttt{outside\_training\_feature\_range}, but lacks hard supported-domain refusal. \\
+State regulation audit & 6 hubs + 3 ineligible HUCs & \textbf{6/6; 0 leaks} & 100\% top-1 verbatim match; all 3 ineligible HUCs return empty + warning. \\
+Automated CI & \texttt{pytest}, Ruff, \texttt{tsc} & \textbf{59/59 PASS} & Zero lint, format, or type errors; reproducible offline via \texttt{scripts/evaluate\_a4.py}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Discussion, Limitations, and Responsible Use}
+\label{sec:discussion}
+
+\subsubsection{High $R^2$ Does Not Imply Field Reliability.}
+Although Table~\ref{tab:benchmark} reports $R^2>0.998$ and MAE $<0.01$~MGD, strong global fit largely reflects linear capacity scaling ($W\propto P_{\text{IT}}$). Localized errors---Des Moines's $+0.594$~MGD February spike, 63.9\% coverage at 40~MW direct evaporative, 66.7\% Phoenix LOHO coverage, and 0.335~MGD winter cold-snap overshoots in Northern Virginia---concentrate precisely at regime boundaries where planning errors matter most.
+
+\subsubsection{Limitations.}
+Six boundaries constrain ECOllateral: (1)~\textbf{Modeled WUE vs.\ Metered Facilities}: ACM e-Energy 2024 targets are weather-driven physical models, not private meter logs; site cycles of concentration, blowdown, and partial load remain unverified. (2)~\textbf{Hydrological Decoupling}: Streamflow and PDSI contributed $<0.3\%$ importance because WUE curves exclude drought curtailments. (3)~\textbf{Geospatial/Weather Approximations}: Single-gauge, GSOD/ERA5, manual climate-division, and 50~km snapping choices are screening approximations that can cross watershed divides. (4)~\textbf{Homoscedastic Uncertainty}: A constant radius distorts coverage across 10--200~MW, and climate shift breaks conformal exchangeability. (5)~\textbf{Component Scope}: Cooling consumption omits municipal reserves, return flows, grid water, and ecological instream needs. (6)~\textbf{Local Security}: Trusted \texttt{joblib} loading without authentication or audit logs restricts use to local environments.
+
+\subsubsection{Responsible Use and Demonstrated vs.\ Untested Scope.}
+ECOllateral enforces dual provenance (\texttt{observed} environment vs.\ \texttt{synthetic} model), non-interpretive verbatim statutory quoting, mandatory human review of units, extrapolation, and permits, and equity/privacy awareness (underrepresented rural basins; consent and de-identification for future private logs). What is \emph{demonstrated} is a transparent, physics-bounded, zero-leak screening prototype on public weather and WUE curves; what remains \emph{untested} is metered-facility accuracy, drought curtailment, and regional watershed water balance.
+
+% ============================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+\subsubsection{Defensible Final Claim.}
+ECOllateral establishes that a hybrid system combining per-technology tree regression under a disjoint 60/15/10/15 split, a latent-heat evaporation envelope, split-conformal 90\% intervals, and pre-filtered TF-IDF retrieval estimates daily on-site cooling consumption with MAE $<0.01$~MGD against held-out 2022--2023 weather-driven WUE curves across six U.S. hubs, corrects physically invalid raw outputs (55/452 direct-evaporative rows), and retrieves verbatim state withdrawal regulations with zero cross-jurisdiction leaks. \emph{These findings hold only} within 5--200~MW and the represented climate envelope using monthly medians. \emph{The claim stops} at cooling screening: it does not establish utility-metered accuracy, 90\% coverage under unseen desert climates (Phoenix LOHO: 66.7\%) or freezing transitions, municipal reserves, compliance, or ecosystem stress.
+
+\subsubsection{Evidence-Motivated Future Work.}
+Our failures motivate five steps: (1)~acquiring permissioned metered facility logs with facility IDs for whole-facility and whole-watershed holdouts; (2)~predicting WUE (L/kWh) scaled by $P_{\text{IT}}$ or adopting CQR~\cite{romano2019conformalized} to fix heteroscedasticity; (3)~scoring daily temperatures before monthly aggregation to eliminate freezing-cliff bias; (4)~adding HTTP~422 domain refusals to close \texttt{R02}; and (5)~integrating municipal supply, return flows, instream baselines, and multi-document permit benchmarks.
+
+% ============================================================================
+\begin{credits}
+\subsubsection{\ackname}
+We thank the CSCI~4150 staff for feedback and the stewards of USGS, NOAA NCEI, Open-Meteo, and the ACM e-Energy 2024 WUE Dataset~\cite{sengupta2024dataset}. \textbf{Generative AI Disclosure:} OpenAI Codex and Google Antigravity/Gemini assisted with test fixtures, refactoring, plotting scripts, and LaTeX prose polish; the team independently ran, audited, and verified all code, numbers, figures, citations, and claims.
+\end{credits}
+
+% Excluded from the 10-12 page body limit per Assignment 4 Section 6
+\clearpage
+\section*{Individual Contributions}
+\addcontentsline{toc}{section}{Individual Contributions}
+
+\begin{itemize}[leftmargin=*, itemsep=3pt]
+  \item \textbf{Shaun (System Architecture, ML Pipeline, and Full-Stack Integration):} Designed the hybrid architecture and semantic system map; implemented the FastAPI service, strict Pydantic schemas, symbolic thermodynamic bounds (\code{src/rules/thermodynamic.py}), chronological 60/15/10/15 splitting and split-conformal calibration (\code{src/models/regression.py}), RF vs.\ XGBoost benchmarking, ACM e-Energy 2024 WUE training and 2023 backtesting (\code{scripts/train_wue_model.py}), 2019--2030 projection export (\code{scripts/export_demo_data.py}), and static Leaflet/SVG web explorer (\code{src/web/}). Led final A4 evaluation scripting (\code{scripts/evaluate_a4.py}), figure generation, and technical paper sections (Sections~\ref{sec:architecture}--\ref{sec:results}).
+  \item \textbf{Troy (Environmental Data Ingestion, Missingness Analysis, and Regulatory Grounding):} Led public agency data acquisition and data-contract specification (\code{docs/data-contracts.md}), USGS/NOAA provenance and station/HUC8/climate-division matching, multi-hub environmental verification, drought missingness and biased-donor diagnostics (E2, \texttt{F20}), and curation/verification of geographic permit eligibility and the state water withdrawal regulations corpus (\code{data/permits/us_water_regulations.jsonl}). Contributed to problem framing, provenance/semantic analysis (Section~\ref{sec:semantics}), and repository documentation (\code{README.md}).
+  \item \textbf{Scott Liu (Evaluation Design, Adversarial Red-Teaming, and Readiness Governance):} Led the evaluation plan (\code{docs/evaluation/friday-plan.md}), physical-constraint and coverage investigations (E3, E5), execution and analysis of the 20-case behavioral contract suite (\texttt{F01}--\texttt{F20}), adversarial red-team logging (\texttt{R01}--\texttt{R04}), failure taxonomy, risk register (\texttt{R1}--\texttt{R10}), draft system card, and readiness decision framework. Contributed to literature review (Section~\ref{sec:background}), evolution synthesis (Section~\ref{sec:evolution}), responsible-use governance (Section~\ref{sec:discussion}), and final claim scoping (Section~\ref{sec:conclusion}).
+\end{itemize}
+
+\noindent All three team members reviewed the final repository, evidence manifests, figures, citations, and paper prior to submission.
+
+% Excluded from the 10-12 page body limit per Assignment 4 Specification
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
