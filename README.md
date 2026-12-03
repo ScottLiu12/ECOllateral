@@ -141,6 +141,13 @@ and a trusted model. Tables, plots, and executed notebooks go into ignored data 
 
 ## Regional assessment and course materials:
 
+The [A4 final project paper](docs/a4/README.md) compiles the 12-page Springer LNCS manuscript (plus Individual Contributions and IEEE references) at [output/pdf/ecollateral-a4-paper.pdf](output/pdf/ecollateral-a4-paper.pdf) alongside reproducible six-hub 2023 backtest, Leave-One-Hub-Out spatial generalization, 2025–2026 observed-weather projection, and verified state water regulation retrieval evidence under `docs/a4/evidence/`. Reproduce the A4 evidence and vector figures with:
+
+```powershell
+.venv\Scripts\python -m scripts.evaluate_a4
+.venv\Scripts\python -m scripts.generate_a4_figures
+```
+
 The [Friday evaluation packet](docs/evaluation/friday-plan.md) contains a scoped
 claim, 20 specified behavior cases, a results sheet, and a proposed measured-data
 evaluation protocol. The [A3 review](docs/a3/README-a3.md) records the November 29
