@@ -1,15 +1,13 @@
 # ruff: noqa: E501
-"""Build the 5-minute Final Presentation PowerPoint (.pptx) for CSCI 4150.
+"""Build a simplified, editorial-grade 5-minute Final Presentation (.pptx) for CSCI 4150.
 
-Creates an 8-slide 16:9 widescreen presentation with:
-- Embedded 44-second 1280x720 H.264 demo video on Slide 5 (plays offline on TA laptop)
-- Clickable public GitHub repository link and no-login demo URLs on Slides 1, 5, and 8
-- High-DPI vector-rendered architecture, backtest/LOHO, and error-analysis figures
-- Full timed speaker notes in every slide for the 5-minute talk + 1-minute Q&A
-
-Outputs:
-- ``output/ecollateral-final-presentation.pptx``
-- ``docs/a4/ecollateral-final-presentation.pptx``
+Design principles:
+- Pure white canvas, generous whitespace, zero decorative top bars or card stripes
+- Two deliberate classic typefaces: Georgia (action titles & focal figures) + Calibri (body/data)
+- One deliberate brand accent (Hydrologic Navy #1B3B5A) + semantic Rust (#B44C2D) for failures only
+- Every slide uses a distinct content-driven layout and carries an insight-led action title
+- Native, editable PowerPoint charts on Slides 6 and 7 backed by persisted A4 CSV evidence
+- Explicit source line on every content slide; embedded 44-second HD MP4 demo video on Slide 5
 """
 
 from __future__ import annotations
@@ -18,13 +16,14 @@ import shutil
 from pathlib import Path
 
 from pptx import Presentation
+from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
+from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-FIG_DIR = PROJECT_ROOT / "tmp" / "slide-figs"
 DEMO_MP4 = PROJECT_ROOT / "docs" / "a4" / "demo" / "ecollateral-demo.mp4"
 DEMO_POSTER = PROJECT_ROOT / "docs" / "a4" / "demo" / "demo-poster.png"
 OUT_PPTX = PROJECT_ROOT / "output" / "ecollateral-final-presentation.pptx"
@@ -34,50 +33,53 @@ GITHUB_URL = "https://github.com/ScottLiu12/ECOllateral"
 LIVE_DEMO_URL = "https://raw.githack.com/ScottLiu12/ECOllateral/main/src/web/index.html"
 VIDEO_URL = "https://github.com/ScottLiu12/ECOllateral/blob/main/docs/a4/demo/ecollateral-demo.mp4"
 
-# Palette matching ECOllateral paper & web explorer
-NAVY_DARK = RGBColor(11, 37, 51)  # #0B2533
-SLATE_DARK = RGBColor(15, 23, 42)  # #0F172A
-SLATE_MUTED = RGBColor(71, 85, 105)  # #475569
-TEAL = RGBColor(15, 107, 114)  # #0F6B72
-TEAL_LIGHT = RGBColor(232, 245, 245)  # #E8F5F5
-BLUE = RGBColor(43, 91, 132)  # #2B5B84
-AMBER = RGBColor(200, 109, 31)  # #C86D1F
-AMBER_LIGHT = RGBColor(254, 246, 236)  # #FEF6EC
-CRIMSON = RGBColor(168, 50, 50)  # #A83232
-CRIMSON_LIGHT = RGBColor(254, 242, 242)
-BG_LIGHT = RGBColor(248, 250, 252)  # #F8FAFC
+# Restrained editorial palette: pure white, ink charcoal, hydrologic navy, semantic rust
 WHITE = RGBColor(255, 255, 255)
-BORDER = RGBColor(203, 213, 225)  # #CBD5E1
-LINK_CYAN = RGBColor(125, 211, 252)  # #7DD3FC
-LINK_BLUE = RGBColor(14, 116, 144)  # #0E7490
+INK = RGBColor(17, 24, 39)  # #111827
+BODY = RGBColor(55, 65, 81)  # #374151
+MUTED = RGBColor(107, 114, 128)  # #6B7280
+RULE = RGBColor(209, 213, 219)  # #D1D5DB
+NAVY = RGBColor(27, 59, 90)  # #1B3B5A (primary brand)
+NAVY_SOFT = RGBColor(238, 243, 248)  # #EEF3F8 (subtle editorial tint)
+STEEL = RGBColor(115, 147, 179)  # #7393B3 (secondary chart series)
+RUST = RGBColor(180, 76, 45)  # #B44C2D (semantic failure / warning only)
+RUST_SOFT = RGBColor(251, 242, 239)
 
-FONT = "Segoe UI"
+FONT_HEAD = "Georgia"
+FONT_BODY = "Calibri"
 
 
-def _set_bg(slide, color: RGBColor) -> None:
+def _set_bg(slide, color: RGBColor = WHITE) -> None:
     fill = slide.background.fill
     fill.solid()
     fill.fore_color.rgb = color
 
 
-def _add_rect(
+def _rect(
     slide,
     x: float,
     y: float,
     w: float,
     h: float,
     *,
-    fill: RGBColor = WHITE,
-    line: RGBColor | None = BORDER,
+    fill: RGBColor | None = None,
+    line: RGBColor | None = None,
     line_pt: float = 0.75,
-    rounded: bool = False,
 ):
-    shape_type = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
-    shape = slide.shapes.add_shape(shape_type, Inches(x), Inches(y), Inches(w), Inches(h))
-    if rounded:
-        shape.adjustments[0] = 0.04
-    shape.fill.solid()
-    shape.fill.fore_color.rgb = fill
+    shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    shape.shadow.inherit = False
+    style_el = shape._element.find(
+        "{http://schemas.openxmlformats.org/presentationml/2006/main}style"
+    )
+    if style_el is not None:
+        eff_ref = style_el.find("{http://schemas.openxmlformats.org/drawingml/2006/main}effectRef")
+        if eff_ref is not None:
+            eff_ref.set("idx", "0")
+    if fill is None:
+        shape.fill.background()
+    else:
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = fill
     if line is None:
         shape.line.fill.background()
     else:
@@ -86,7 +88,7 @@ def _add_rect(
     return shape
 
 
-def _add_text(
+def _text(
     slide,
     x: float,
     y: float,
@@ -94,34 +96,36 @@ def _add_text(
     h: float,
     text: str,
     *,
+    font: str = FONT_BODY,
     size: float = 14,
     bold: bool = False,
-    italic: bool = False,
-    color: RGBColor = SLATE_DARK,
+    color: RGBColor = BODY,
     align: PP_ALIGN = PP_ALIGN.LEFT,
     valign: MSO_ANCHOR = MSO_ANCHOR.TOP,
+    line_spacing: float = 1.15,
 ):
     box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = box.text_frame
     tf.word_wrap = True
     tf.vertical_anchor = valign
-    tf.margin_left = Inches(0.04)
-    tf.margin_right = Inches(0.04)
+    tf.margin_left = Inches(0.02)
+    tf.margin_right = Inches(0.02)
     tf.margin_top = Inches(0.02)
     tf.margin_bottom = Inches(0.02)
-    p = tf.paragraphs[0]
-    p.alignment = align
-    run = p.add_run()
-    run.text = text
-    run.font.name = FONT
-    run.font.size = Pt(size)
-    run.font.bold = bold
-    run.font.italic = italic
-    run.font.color.rgb = color
+    for idx, line in enumerate(text.split("\n")):
+        p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
+        p.alignment = align
+        p.line_spacing = line_spacing
+        r = p.add_run()
+        r.text = line
+        r.font.name = font
+        r.font.size = Pt(size)
+        r.font.bold = bold
+        r.font.color.rgb = color
     return box
 
 
-def _add_link_line(
+def _link(
     slide,
     x: float,
     y: float,
@@ -132,9 +136,7 @@ def _add_link_line(
     url: str,
     *,
     size: float = 11.5,
-    prefix_color: RGBColor = SLATE_MUTED,
-    link_color: RGBColor = LINK_BLUE,
-    align: PP_ALIGN = PP_ALIGN.LEFT,
+    prefix_color: RGBColor = BODY,
 ):
     box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = box.text_frame
@@ -142,118 +144,90 @@ def _add_link_line(
     tf.margin_left = Inches(0.02)
     tf.margin_top = Inches(0.01)
     p = tf.paragraphs[0]
-    p.alignment = align
     r1 = p.add_run()
     r1.text = prefix
-    r1.font.name = FONT
+    r1.font.name = FONT_BODY
     r1.font.size = Pt(size)
     r1.font.bold = True
     r1.font.color.rgb = prefix_color
     r2 = p.add_run()
     r2.text = label
-    r2.font.name = FONT
+    r2.font.name = FONT_BODY
     r2.font.size = Pt(size)
     r2.font.underline = True
-    r2.font.color.rgb = link_color
     r2.hyperlink.address = url
     return box
 
 
-def _add_bullets(
+def _lead_para(
     slide,
     x: float,
     y: float,
     w: float,
     h: float,
-    items: list[tuple[str, str]],
+    lead: str,
+    body: str,
     *,
-    size: float = 13.0,
-    lead_color: RGBColor = SLATE_DARK,
-    body_color: RGBColor = SLATE_MUTED,
-    space_after: float = 6,
+    size: float = 13.5,
+    lead_color: RGBColor = INK,
+    body_color: RGBColor = BODY,
 ):
     box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = box.text_frame
     tf.word_wrap = True
-    tf.margin_left = Inches(0.04)
-    tf.margin_right = Inches(0.04)
+    tf.margin_left = Inches(0.02)
     tf.margin_top = Inches(0.02)
-    for idx, (lead, body) in enumerate(items):
-        p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
-        p.space_after = Pt(space_after)
-        p.line_spacing = 1.15
-        r0 = p.add_run()
-        r0.text = "•  "
-        r0.font.name = FONT
-        r0.font.size = Pt(size)
-        r0.font.bold = True
-        r0.font.color.rgb = TEAL
-        if lead:
-            r1 = p.add_run()
-            r1.text = lead + " "
-            r1.font.name = FONT
-            r1.font.size = Pt(size)
-            r1.font.bold = True
-            r1.font.color.rgb = lead_color
-        r2 = p.add_run()
-        r2.text = body
-        r2.font.name = FONT
-        r2.font.size = Pt(size)
-        r2.font.color.rgb = body_color
+    p = tf.paragraphs[0]
+    p.line_spacing = 1.18
+    r1 = p.add_run()
+    r1.text = lead + "  "
+    r1.font.name = FONT_BODY
+    r1.font.size = Pt(size)
+    r1.font.bold = True
+    r1.font.color.rgb = lead_color
+    r2 = p.add_run()
+    r2.text = body
+    r2.font.name = FONT_BODY
+    r2.font.size = Pt(size)
+    r2.font.color.rgb = body_color
     return box
 
 
-def _add_header(slide, kicker: str, title: str, slide_num: int, total: int = 8) -> None:
-    _set_bg(slide, BG_LIGHT)
-    # Top accent bar
-    _add_rect(slide, 0, 0, 13.333, 0.08, fill=TEAL, line=None)
-    _add_text(slide, 0.55, 0.22, 6.0, 0.28, kicker.upper(), size=10.5, bold=True, color=TEAL)
-    _add_text(slide, 0.55, 0.48, 11.4, 0.52, title, size=23, bold=True, color=SLATE_DARK)
-    # Divider line
-    _add_rect(slide, 0.55, 1.05, 12.23, 0.015, fill=BORDER, line=None)
-    # Subtle footer
-    _add_text(
+def _chrome(slide, action_title: str, source: str, num: int, total: int = 8) -> None:
+    """Minimal editorial slide frame: Georgia action title, thin divider, source + page number."""
+    _set_bg(slide, WHITE)
+    _text(
         slide,
-        0.55,
-        7.12,
-        8.5,
-        0.26,
-        "ECOllateral  |  CSCI 4150 Final Presentation  |  github.com/ScottLiu12/ECOllateral",
-        size=9.5,
-        color=SLATE_MUTED,
+        0.65,
+        0.38,
+        12.0,
+        0.92,
+        action_title,
+        font=FONT_HEAD,
+        size=22.5,
+        bold=True,
+        color=INK,
+        line_spacing=1.12,
     )
-    _add_text(
+    _rect(slide, 0.65, 1.36, 12.03, 0.014, fill=RULE)
+    _text(slide, 0.65, 7.06, 10.9, 0.30, source, font=FONT_BODY, size=9.5, color=MUTED)
+    _text(
         slide,
-        11.6,
-        7.12,
-        1.18,
-        0.26,
-        f"{slide_num} / {total}",
+        11.8,
+        7.06,
+        0.88,
+        0.30,
+        f"{num} / {total}",
+        font=FONT_BODY,
         size=9.5,
         bold=True,
-        color=SLATE_MUTED,
+        color=MUTED,
         align=PP_ALIGN.RIGHT,
     )
 
 
-def _add_card(
-    slide,
-    x: float,
-    y: float,
-    w: float,
-    h: float,
-    title: str,
-    accent: RGBColor = TEAL,
-    bg: RGBColor = WHITE,
-) -> None:
-    _add_rect(slide, x, y, w, h, fill=bg, line=BORDER, line_pt=0.8, rounded=True)
-    _add_rect(slide, x + 0.01, y + 0.01, w - 0.02, 0.07, fill=accent, line=None)
-    _add_text(slide, x + 0.16, y + 0.14, w - 0.32, 0.34, title, size=14, bold=True, color=accent)
-
-
-def _set_notes(slide, text: str) -> None:
-    notes_slide = slide.notes_slide
-    notes_slide.notes_text_frame.text = text
+def _set_notes(slide, notes: str) -> None:
+    slide.notes_slide.notes_text_frame.text = notes
 
 
 def build_presentation() -> None:
@@ -263,794 +237,923 @@ def build_presentation() -> None:
     blank = prs.slide_layouts[6]
 
     # =========================================================================
-    # SLIDE 1: HERO TITLE & ACCESSIBLE LINKS (0:00 - 0:20)
+    # SLIDE 1: EDITORIAL COVER — CLEAN ASYMMETRIC SPLIT (0:00 - 0:20)
     # =========================================================================
     s1 = prs.slides.add_slide(blank)
-    _set_bg(s1, NAVY_DARK)
-    _add_rect(s1, 0, 0, 13.333, 0.10, fill=TEAL, line=None)
-    _add_rect(s1, 0.65, 0.72, 2.75, 0.34, fill=TEAL, line=None, rounded=True)
-    _add_text(
-        s1,
-        0.65,
-        0.74,
-        2.75,
-        0.30,
-        "CSCI 4150  •  FINAL PROJECT",
-        size=11,
-        bold=True,
-        color=WHITE,
-        align=PP_ALIGN.CENTER,
-        valign=MSO_ANCHOR.MIDDLE,
-    )
+    _set_bg(s1, WHITE)
+    # Left solid navy spine strip (subtle brand anchor, not a top bar)
+    _rect(s1, 0, 0, 0.28, 7.5, fill=NAVY)
 
-    _add_text(s1, 0.65, 1.25, 6.2, 0.85, "ECOllateral", size=44, bold=True, color=WHITE)
-    _add_text(
+    _text(
         s1,
-        0.65,
+        0.80,
+        0.72,
+        5.5,
+        0.32,
+        "CSCI 4150  |  FINAL PRESENTATION",
+        font=FONT_BODY,
+        size=11.5,
+        bold=True,
+        color=NAVY,
+    )
+    _text(s1, 0.78, 1.18, 5.8, 0.95, "ECOllateral", font=FONT_HEAD, size=44, bold=True, color=INK)
+    _text(
+        s1,
+        0.80,
         2.15,
-        6.1,
+        5.6,
         1.15,
-        "A Physics-Bounded, Conformal, and Geographically Grounded Prototype for Data Center Cooling-Water Estimation",
-        size=19,
-        bold=False,
-        color=RGBColor(226, 232, 240),
+        "Physics-bounded cooling-water estimates and state withdrawal statutes for six U.S. data center hubs",
+        font=FONT_BODY,
+        size=18,
+        color=BODY,
+        line_spacing=1.22,
     )
-    _add_text(
+    _rect(s1, 0.80, 3.50, 1.4, 0.03, fill=NAVY)
+    _text(
         s1,
-        0.65,
-        3.45,
-        6.1,
-        0.55,
-        "Shaun  •  Troy  •  Scott Liu\nPath A: AI Prototype / System  |  December 3, 2026",
+        0.80,
+        3.70,
+        5.5,
+        0.72,
+        "Shaun, Troy, and Scott Liu\nPath A: AI Prototype / System  ·  December 3, 2026",
+        font=FONT_BODY,
         size=13.5,
-        color=RGBColor(148, 163, 184),
+        color=MUTED,
+        line_spacing=1.30,
     )
 
-    # Accessible public links box (crisp light card so native PowerPoint blue links have AAA contrast)
-    _add_rect(
+    # Clean light-tinted link block (high contrast native links, no login required)
+    _rect(s1, 0.80, 4.78, 5.65, 1.98, fill=NAVY_SOFT, line=RULE, line_pt=0.75)
+    _text(
         s1,
-        0.65,
-        4.28,
-        6.05,
-        2.38,
-        fill=TEAL_LIGHT,
-        line=TEAL,
-        line_pt=1.2,
-        rounded=True,
-    )
-    _add_text(
-        s1,
-        0.85,
-        4.40,
-        5.65,
-        0.30,
-        "PUBLIC REPOSITORY & NO-LOGIN DEMO LINKS",
-        size=10.5,
+        1.00,
+        4.92,
+        5.2,
+        0.28,
+        "PUBLIC LINKS (NO LOGIN REQUIRED)",
+        font=FONT_BODY,
+        size=10,
         bold=True,
-        color=TEAL,
+        color=NAVY,
     )
-    _add_link_line(
+    _link(
         s1,
-        0.85,
-        4.78,
-        5.65,
-        0.48,
-        "GitHub Repo: ",
+        1.00,
+        5.28,
+        5.3,
+        0.36,
+        "GitHub: ",
         "github.com/ScottLiu12/ECOllateral",
         GITHUB_URL,
         size=11.5,
-        prefix_color=SLATE_DARK,
-        link_color=LINK_BLUE,
     )
-    _add_link_line(
+    _link(
         s1,
-        0.85,
-        5.34,
-        5.65,
-        0.50,
-        "Live Static Web App: ",
+        1.00,
+        5.72,
+        5.3,
+        0.36,
+        "Live Web App: ",
         "raw.githack.com/.../src/web/index.html",
         LIVE_DEMO_URL,
         size=11.5,
-        prefix_color=SLATE_DARK,
-        link_color=LINK_BLUE,
     )
-    _add_link_line(
+    _link(
         s1,
-        0.85,
-        5.90,
-        5.65,
-        0.50,
-        "Demo Video (44s MP4): ",
-        "github.com/.../docs/a4/demo/ecollateral-demo.mp4",
+        1.00,
+        6.16,
+        5.3,
+        0.36,
+        "44s Demo Video: ",
+        "github.com/.../ecollateral-demo.mp4",
         VIDEO_URL,
         size=11.5,
-        prefix_color=SLATE_DARK,
-        link_color=LINK_BLUE,
     )
 
-    # Right hero visual: snugly framed 16:9 screenshot of live web explorer
-    _add_rect(s1, 7.05, 1.15, 5.75, 3.34, fill=WHITE, line=TEAL, line_pt=1.5, rounded=True)
-    s1.shapes.add_picture(str(DEMO_POSTER), Inches(7.15), Inches(1.25), width=Inches(5.55))
-    _add_text(
+    # Right clean visual: crisp framed live map screenshot
+    _rect(s1, 6.80, 1.35, 5.95, 3.45, fill=WHITE, line=RULE, line_pt=1.0)
+    s1.shapes.add_picture(str(DEMO_POSTER), Inches(6.88), Inches(1.43), width=Inches(5.79))
+    _text(
         s1,
-        7.05,
-        4.72,
-        5.75,
-        1.55,
-        "Six U.S. data center hubs grounded in 2024–2026 USGS streamflow, NOAA weather/drought, ERA5 backfill, ACM e-Energy 2024 WUE curves, and six verified state water withdrawal statutes.",
-        size=13.0,
-        color=RGBColor(203, 213, 225),
+        6.80,
+        5.02,
+        5.95,
+        1.10,
+        "Built on 2024–2026 USGS streamflow, NOAA weather & drought, ERA5 backfill, ACM e-Energy 2024 WUE curves, and six verified state statutes.",
+        font=FONT_BODY,
+        size=12.5,
+        color=MUTED,
+        line_spacing=1.25,
     )
 
     _set_notes(
         s1,
         "[0:00–0:20 | Shaun] Hi everyone—we are Shaun, Troy, and Scott presenting ECOllateral. "
-        "As hyperscale and AI data centers expand rapidly across the U.S., towns and utilities are "
-        "asking a concrete question: how much local water will new cooling infrastructure evaporate, "
-        "and what rules apply? Over the next five minutes we'll share how our system evolved from "
-        "failures into a physics-bounded, conformal, and geographically grounded screening prototype.",
+        "As data centers expand across the U.S., towns and utilities need open, honest ways to "
+        "screen local cooling-water demand and check state withdrawal rules. Today we'll walk "
+        "through our problem, how failures reshaped our architecture, our semantic choices, a "
+        "44-second demo, and where our system succeeds—and still breaks.",
     )
 
     # =========================================================================
-    # SLIDE 2: PROBLEM, IMPORTANCE & EVOLUTION STORY (0:20 - 0:55)
+    # SLIDE 2: PROBLEM & EVOLUTION — BIG FOCAL NUMBER + CLEAN 3-STEP ARC (0:20 - 0:55)
     # =========================================================================
     s2 = prs.slides.add_slide(blank)
-    _add_header(
+    _chrome(
         s2,
-        "1. Problem & Course Learning Story",
-        "Why Cooling Water Matters — And How Failures Shaped ECOllateral",
+        "One 100 MW data center can evaporate ~1M gal/day, yet planners lack open, honest screening tools",
+        "Source: ECOllateral A4 bundle (environment_2024.csv, ACM e-Energy 2024 WUE); A2/A3/A4 evaluation logs.",
         2,
     )
 
-    # Top problem banner
-    _add_rect(s2, 0.55, 1.20, 12.23, 1.42, fill=TEAL_LIGHT, line=TEAL, line_pt=1.0, rounded=True)
-    _add_text(
+    # Left focal stat column (clean editorial contrast, no box)
+    _text(s2, 0.65, 1.80, 4.1, 0.95, "0.93 MGD", font=FONT_HEAD, size=54, bold=True, color=NAVY)
+    _text(
         s2,
-        0.78,
-        1.30,
-        11.8,
-        0.28,
-        "THE REAL-WORLD STAKES & EVIDENCE GAP",
-        size=11.0,
+        0.65,
+        2.82,
+        4.1,
+        0.75,
+        "925,000 gallons evaporated per day for a 100 MW Phoenix direct-evaporative site in July",
+        font=FONT_BODY,
+        size=14,
         bold=True,
-        color=TEAL,
+        color=INK,
+        line_spacing=1.2,
     )
-    _add_text(
+    _text(
         s2,
-        0.78,
-        1.60,
-        11.8,
-        0.96,
-        "A single 40–100 MW evaporative data center can consume 200,000 to 1,000,000+ gallons/day during summer peaks. "
-        "Municipal planners rarely see private facility water meters, black-box ML can output physically impossible or overconfident "
-        "numbers, and LLM summaries risk hallucinating water laws. We deliberately scoped ECOllateral to what can be honestly grounded: "
-        "daily on-site cooling consumption (MGD) paired with physical bounds, calibrated intervals, and verbatim state statutes.",
-        size=11.8,
-        color=SLATE_DARK,
+        0.65,
+        3.82,
+        4.1,
+        2.45,
+        "Municipal planners rarely see private facility water meters. Unconstrained ML can emit physically impossible numbers, and LLM summaries risk fabricating legal caps.\n\nWe narrowed ECOllateral to what public scientific data can responsibly ground: daily on-site cooling consumption (MGD), physical bounds, calibrated intervals, and verbatim state statutes.",
+        font=FONT_BODY,
+        size=13,
+        color=BODY,
+        line_spacing=1.25,
     )
 
-    # Three milestone evolution cards
-    milestones = [
+    # Vertical hairline divider
+    _rect(s2, 5.10, 1.75, 0.015, 4.85, fill=RULE)
+
+    # Right column: clean 3-stage course evolution (no bullet cards!)
+    _text(
+        s2,
+        5.48,
+        1.72,
+        7.0,
+        0.35,
+        "HOW FAILURES SHAPED OUR SYSTEM ACROSS THREE ITERATIONS",
+        font=FONT_BODY,
+        size=11,
+        bold=True,
+        color=NAVY,
+    )
+
+    stages = [
         (
-            "Phase 1: A2 Prototype (Oct)",
-            BLUE,
-            [
-                (
-                    "Setup:",
-                    "Seed-42 synthetic data (5–80 MW), 60/20/20 split, FAISS + fictional permits.",
-                ),
-                (
-                    "Failure Found:",
-                    "Selection & calibration reused the same 20% split → ~88% coverage (missed 90%).",
-                ),
-                (
-                    "Failure Found:",
-                    "Biased donor gauge dropped spatial missingness stability to 60.3%.",
-                ),
-                ("Decision:", "Split calibration cleanly; drop FAISS native dependency."),
-            ],
+            "A2  ·  Oct",
+            "Synthetic single-hub prototype",
+            "Exposed calibration reuse (~88% vs. 90% target) and biased-donor collapse (60.3% stability). Triggered split redesign and dropping FAISS.",
         ),
         (
-            "Phase 2: A3 Readiness (Nov)",
-            AMBER,
-            [
-                (
-                    "Fix:",
-                    "Disjoint chronological 60/15/10/15 split + training-only imputer + date manifests.",
-                ),
-                (
-                    "Verification:",
-                    "20/20 frozen behavior contracts (F01–F20) & 4 red-team probes (R01–R04).",
-                ),
-                (
-                    "Failure Found:",
-                    "Live July 2024 Potomac flow exceeded synthetic range; R02 warned on 10,000 MW.",
-                ),
-                (
-                    "Decision:",
-                    "Separate environment vs. model provenance; keep human oversight gate.",
-                ),
-            ],
+            "A3  ·  Nov",
+            "Adversarial readiness review",
+            "Enforced disjoint 60/15/10/15 dates and 20/20 behavior contracts. Live Potomac flow triggered extrapolation warnings; R02 exposed 10,000 MW warning.",
         ),
         (
-            "Phase 3: Final A4 System (Dec)",
-            TEAL,
-            [
-                (
-                    "Real Grounding:",
-                    "6 U.S. hubs (2024–2026 USGS/NOAA/ERA5) + 6 verified state statutes.",
-                ),
-                (
-                    "Model Upgrade:",
-                    "Trained on 2019–2022 ACM e-Energy WUE curves (5–200 MW); unseen 2023 backtest.",
-                ),
-                (
-                    "New Audits:",
-                    "6-fold Leave-One-Hub-Out spatial CV & 2025–2026 observed-weather check.",
-                ),
-                (
-                    "Delivery:",
-                    "Zero-backend static Leaflet web explorer; removed misleading air-cooled toggle.",
-                ),
-            ],
+            "A4  ·  Dec",
+            "Six-hub U.S. system & audits",
+            "Ingested 2024–2026 USGS/NOAA/ERA5 for 6 hubs + 6 verified state statutes; trained on 2019–2022 WUE curves; added 2023 backtest & spatial LOHO.",
         ),
     ]
-    for i, (m_title, col, bullets) in enumerate(milestones):
-        cx = 0.55 + i * 4.18
-        _add_card(s2, cx, 2.78, 3.88, 4.12, m_title, accent=col)
-        _add_bullets(s2, cx + 0.14, 3.30, 3.60, 3.50, bullets, size=11.6, space_after=6)
-
-    # Connecting arrows between phase cards
-    for ax in (4.46, 8.64):
-        arr = s2.shapes.add_shape(
-            MSO_SHAPE.RIGHT_ARROW, Inches(ax), Inches(4.55), Inches(0.24), Inches(0.32)
+    for i, (tag, head, desc) in enumerate(stages):
+        sy = 2.28 + i * 1.48
+        _text(s2, 5.48, sy, 1.45, 0.35, tag, font=FONT_HEAD, size=13.5, bold=True, color=NAVY)
+        _text(s2, 7.05, sy, 5.6, 0.34, head, font=FONT_BODY, size=14.5, bold=True, color=INK)
+        _text(
+            s2,
+            7.05,
+            sy + 0.36,
+            5.6,
+            0.88,
+            desc,
+            font=FONT_BODY,
+            size=12.5,
+            color=BODY,
+            line_spacing=1.20,
         )
-        arr.fill.solid()
-        arr.fill.fore_color.rgb = TEAL
-        arr.line.fill.background()
+        if i < 2:
+            _rect(s2, 5.48, sy + 1.32, 7.15, 0.012, fill=RULE)
 
     _set_notes(
         s2,
-        "[0:20–0:55 | Scott] Why does this matter? A single 40 to 100 MW facility can evaporate "
-        "hundreds of thousands of gallons of local water daily—yet town planners rarely have access "
-        "to private utility meters or trustworthy screening tools. Our biggest course lesson was "
-        "letting empirical failures drive scope and design across three iterations: in A2, our "
-        "60/20/20 split leaked calibration into selection and missed 90% coverage, and a biased "
-        "donor broke spatial filling at 60.3%. In A3, we fixed the split to disjoint 60/15/10/15 "
-        "dates, ran 20 behavior contracts and 4 red-team probes, and saw real Potomac flow trigger "
-        "extrapolation warnings. By A4, we scaled to six real U.S. hubs across 2024–2026 with "
-        "verified state statutes, ACM e-Energy WUE training, and unseen spatial/temporal audits.",
+        "[0:20–0:55 | Scott] Why does this work matter? A single 100 MW evaporative facility in "
+        "Phoenix can consume 925,000 gallons per day in July—nearly a million gallons daily—yet "
+        "town planners rarely have private meter data or open, honest screening tools. Our biggest "
+        "lesson in CSCI 4150 was letting failures drive the architecture. In A2, reusing our "
+        "validation split for calibration caused 88% coverage and biased gauges dropped stability to "
+        "60.3%. In A3, we fixed that with disjoint 60/15/10/15 chronological splits, 20 behavior "
+        "contracts, and red-team probes. By A4, we scaled to six real U.S. hubs across 2024–2026 "
+        "with verified state statutes and unseen temporal and spatial audits.",
     )
 
     # =========================================================================
-    # SLIDE 3: HYBRID SYSTEM DESIGN (0:55 - 1:35)
+    # SLIDE 3: SYSTEM DESIGN — CLEAN 4-STAGE NATIVE ARCHITECTURE FLOW (0:55 - 1:35)
     # =========================================================================
     s3 = prs.slides.add_slide(blank)
-    _add_header(
+    _chrome(
         s3,
-        "2. System Design & Architecture",
-        "Hybrid ML + Symbolic Physics + Conformal + Pre-Filtered Grounding",
+        "ECOllateral pairs tree regression with latent-heat physics and pre-filtered statutes—never an LLM",
+        "Source: src/ingestion/, src/models/regression.py, src/rules/thermodynamic.py, src/grounding/store.py, src/web/.",
         3,
     )
 
-    # Center architecture figure
-    _add_rect(s3, 0.55, 1.18, 12.23, 4.52, fill=WHITE, line=BORDER, line_pt=0.8, rounded=True)
-    s3.shapes.add_picture(
-        str(FIG_DIR / "fig1.png"), Inches(2.58), Inches(1.24), height=Inches(4.40)
-    )
-
-    # Bottom 4 design justification cards
-    pillars = [
+    # Clean 4-stage horizontal pipeline built natively (spacious, readable from back row)
+    steps = [
         (
-            "1. Agency Ingestion",
-            TEAL,
-            "USGS discharge (cfs→MGD), NOAA GSOD + Stull wet-bulb + ERA5 backfill, NOAA PDSI.",
+            "01",
+            "Ingest",
+            "6 U.S. hubs (2024–2026)\n\nUSGS discharge (cfs→MGD), NOAA GSOD wet-bulb + ERA5 backfill, NOAA PDSI, and 6 verified state withdrawal statutes.",
         ),
         (
-            "2. Per-Tech Trees + PI",
-            BLUE,
-            "60/15/10/15 split; RF won Cooling Tower, XGBoost won Direct Evap; disjoint 10% conformal.",
+            "02",
+            "Estimate",
+            "Disjoint 60/15/10/15\n\nPer-technology tree models on 6 features. RF won Cooling Tower; XGBoost won Direct Evap. Untouched 10% split sizes 90% conformal interval.",
         ),
         (
-            "3. Symbolic Bounds",
-            AMBER,
-            "Latent-heat ceiling h_fg(T_wb)=2501−2.361T; clips [0, W_max], preserves raw_mgd + flags.",
+            "03",
+            "Constrain",
+            "Latent-heat envelope\n\nh_fg(T_wb) = 2501 − 2.361·T sets physical ceiling [0, W_max]. Always preserves raw_mgd and logs constraint_violation when clipped.",
         ),
         (
-            "4. Zero-LLM Grounding",
-            CRIMSON,
-            "Deterministic HUC8/50 km filter BEFORE TF-IDF rank → verbatim quotes, 0 legal guessing.",
+            "04",
+            "Ground",
+            "Zero-LLM retrieval\n\nDeterministic HUC8 / 50 km filter runs BEFORE TF-IDF ranking. Returns verbatim statutory text and URL—never interprets compliance.",
         ),
     ]
-    for i, (ptitle, col, pbody) in enumerate(pillars):
-        px = 0.55 + i * 3.10
-        _add_card(s3, px, 5.82, 2.93, 1.18, ptitle, accent=col)
-        _add_text(s3, px + 0.14, 6.26, 2.65, 0.68, pbody, size=10.3, color=SLATE_MUTED)
+    for i, (num_str, heading, detail) in enumerate(steps):
+        sx = 0.65 + i * 3.08
+        _text(s3, sx, 1.75, 0.8, 0.55, num_str, font=FONT_HEAD, size=28, bold=True, color=NAVY)
+        _text(s3, sx, 2.38, 2.75, 0.42, heading, font=FONT_HEAD, size=18, bold=True, color=INK)
+        _rect(s3, sx, 2.86, 2.75, 0.025, fill=NAVY)
+        _text(
+            s3,
+            sx,
+            3.02,
+            2.75,
+            2.45,
+            detail,
+            font=FONT_BODY,
+            size=12.8,
+            color=BODY,
+            line_spacing=1.22,
+        )
+        if i < 3:
+            _text(
+                s3,
+                sx + 2.80,
+                2.32,
+                0.30,
+                0.45,
+                "→",
+                font=FONT_BODY,
+                size=22,
+                bold=True,
+                color=MUTED,
+                align=PP_ALIGN.CENTER,
+            )
+
+    # Bottom clean delivery & oversight callout band (no stripes)
+    _rect(s3, 0.65, 5.72, 12.03, 1.05, fill=NAVY_SOFT, line=None)
+    _lead_para(
+        s3,
+        0.90,
+        5.90,
+        11.55,
+        0.72,
+        "Delivery & Human Oversight Gate:",
+        "FastAPI enforces strict schemas (extra='forbid') while a static Leaflet explorer runs offline with zero API keys. Outputs remain on-site cooling MGD only—human review is required before siting or legal interpretation.",
+        size=13,
+        lead_color=NAVY,
+        body_color=INK,
+    )
 
     _set_notes(
         s3,
-        "[0:55–1:35 | Shaun] Here is our final three-layer architecture. Layer 1 ingests real "
-        "2024–2026 USGS streamflow, NOAA weather and PDSI drought scores, and Open-Meteo ERA5 "
-        "backfill across six U.S. data center hubs alongside six verified state withdrawal statutes. "
-        "Layer 2 runs per-technology tree regression on six features with a disjoint chronological "
-        "60/15/10/15 split—interestingly, RandomForest beat XGBoost on real-weather cooling towers "
-        "while XGBoost won direct evaporative. Every raw prediction passes through a symbolic "
-        "latent-heat energy ceiling—retaining the raw value and emitting a flag whenever clipped—and "
-        "split conformal adds a 90% interval from the untouched calibration split. In parallel, "
-        "deterministic HUC8 filtering runs BEFORE TF-IDF ranking so we quote state regulations "
-        "verbatim with zero LLM hallucination. Layer 3 serves FastAPI, a static web explorer, and a "
-        "human oversight gate.",
+        "[0:55–1:35 | Shaun] Rather than throwing an LLM at water engineering, we built a transparent "
+        "four-stage hybrid pipeline. First, we ingest real 2024–2026 USGS streamflow, NOAA weather "
+        "and drought, and ERA5 backfill across six U.S. hubs alongside six verified state statutes. "
+        "Second, per-technology tree models train on disjoint chronological 60/15/10/15 splits—with "
+        "RandomForest winning cooling towers and XGBoost winning direct evaporative—and split "
+        "conformal sizes 90% intervals from the untouched 10% split. Third, a latent-heat energy "
+        "balance clips impossible predictions while always exposing raw values and flags. Fourth, "
+        "deterministic HUC8 filtering runs before TF-IDF ranking so we quote statutes verbatim. "
+        "Everything ships via strict FastAPI schemas and a zero-backend static web explorer gated "
+        "by human oversight.",
     )
 
     # =========================================================================
-    # SLIDE 4: SEMANTIC CHOICES & LOSS BOUNDARIES (1:35 - 2:15)
+    # SLIDE 4: SEMANTIC CHOICES — CLEAN BORDERLESS EDITORIAL TABLE (1:35 - 2:15)
     # =========================================================================
     s4 = prs.slides.add_slide(blank)
-    _add_header(
-        s4, "3. Making Semantics Visible", "Where Meaning Is Preserved, Transformed, or Lost", 4
+    _chrome(
+        s4,
+        "Four semantic guardrails keep weather inputs, modeled demand, and legal text from blurring",
+        "Source: docs/data-contracts.md, src/api/app.py, data/permits/us_water_regulations.jsonl, docs/a4/paper.pdf (Table 2).",
+        4,
     )
 
-    sem_cards = [
+    # Column headers
+    cols = [
+        (0.65, 2.55, "SEMANTIC CHOICE"),
+        (3.40, 4.30, "HOW MEANING IS ENCODED"),
+        (7.90, 4.78, "MISINTERPRETATION OR LOSS ADDRESSED"),
+    ]
+    for cx, cw, clbl in cols:
+        _text(s4, cx, 1.62, cw, 0.34, clbl, font=FONT_BODY, size=10.5, bold=True, color=NAVY)
+    _rect(s4, 0.65, 1.98, 12.03, 0.02, fill=INK)
+
+    rows = [
         (
-            "Dual Provenance Separation",
-            TEAL,
-            TEAL_LIGHT,
-            [
-                (
-                    "Choice:",
-                    "Track environment_data_kind ('observed') separately from model_data_kind ('synthetic').",
-                ),
-                (
-                    "Why:",
-                    "ACM e-Energy 2024 WUE curves are weather-driven physical models, NOT private utility meters.",
-                ),
-                (
-                    "Prevents:",
-                    "Mistaking real weather inputs for validated real-facility field accuracy.",
-                ),
-            ],
+            "Dual provenance",
+            "Separate environment_data_kind ('observed') from model_data_kind ('synthetic').",
+            "ACM e-Energy WUE curves are physical models, not private meters—prevents mistaking real weather inputs for field-validated accuracy.",
         ),
         (
-            "Units, Power & Scope Boundaries",
-            BLUE,
-            WHITE,
-            [
-                (
-                    "Choice:",
-                    "facility_mw = IT power (scaled by PUE=1.2); output = daily on-site cooling consumption (MGD).",
-                ),
-                (
-                    "Change:",
-                    "Removed air-cooled toggle from web UI so 0.000 MGD evap isn't read as zero total site use.",
-                ),
-                (
-                    "Hazard Flagged:",
-                    "Legacy field predicted_collateral_stress_mgd ≠ municipal reserve or ecosystem stress.",
-                ),
-            ],
+            "Units & UI scope",
+            "facility_mw = IT power (scaled by PUE 1.2) → on-site cooling MGD. Removed air-cooled toggle from web UI.",
+            "Prevents reading 0 MGD evaporative cooling as zero total facility water use, or reading legacy 'stress_mgd' as municipal reserves.",
         ),
         (
-            "Geospatial & Aggregation Semantics",
-            AMBER,
-            AMBER_LIGHT,
-            [
-                (
-                    "Choice:",
-                    "Preserve zero-padded 8-char HUC8 strings, station IDs, quality flags & explicit 50 km click radius.",
-                ),
-                (
-                    "Semantic Loss Found:",
-                    "Evaluating discontinuous trees on monthly median T breaks down near T_wb ≈ 0°C (f(med(T)) ≠ med(f(T))).",
-                ),
-                ("Approximation:", "One gauge ≠ allocable supply; NOAA climate division ≠ HUC8."),
-            ],
+            "Monthly medians",
+            "Zero-padded HUC8 IDs, 50 km click radius, and monthly median weather scenarios (not forecasts).",
+            "Exposes nonlinear aggregation loss near T_wb ≈ 0°C: evaluating a tree at median(T) ≠ median(tree(T)) during mixed freezing months.",
         ),
         (
-            "Non-Interpretive Regulatory Text",
-            CRIMSON,
-            CRIMSON_LIGHT,
-            [
-                (
-                    "Choice:",
-                    "Extractive verbatim quoting with statute ID, section & official URL—zero generative LLM rewriting.",
-                ),
-                (
-                    "Guardrail:",
-                    "Empty matches emit no_regulatory_grounding; never borrow an out-of-area statute.",
-                ),
-                (
-                    "Boundary:",
-                    "Quoting a reporting threshold (e.g., 10,000 gal/day in VA) is evidence, never legal approval.",
-                ),
-            ],
+            "Verbatim statutes",
+            "Deterministic HUC8 mask before TF-IDF ranking; exact statutory quote + official agency URL.",
+            "Eliminates LLM legal hallucination and cross-state leakage; empty results emit no_regulatory_grounding rather than implying approval.",
         ),
     ]
-    positions = [(0.55, 1.25), (6.78, 1.25), (0.55, 4.18), (6.78, 4.18)]
-    for (cx, cy), (stitle, col, bg, bullets) in zip(positions, sem_cards, strict=True):
-        _add_card(s4, cx, cy, 6.00, 2.72, stitle, accent=col, bg=bg)
-        _add_bullets(s4, cx + 0.16, cy + 0.56, 5.68, 2.08, bullets, size=12.0, space_after=6)
+    for i, (c1, c2, c3) in enumerate(rows):
+        ry = 2.16 + i * 1.18
+        _text(s4, 0.65, ry, 2.55, 0.95, c1, font=FONT_HEAD, size=14, bold=True, color=INK)
+        _text(
+            s4, 3.40, ry, 4.30, 0.98, c2, font=FONT_BODY, size=12.8, color=BODY, line_spacing=1.20
+        )
+        _text(
+            s4, 7.90, ry, 4.78, 0.98, c3, font=FONT_BODY, size=12.8, color=BODY, line_spacing=1.20
+        )
+        _rect(s4, 0.65, ry + 1.06, 12.03, 0.012, fill=RULE)
 
     _set_notes(
         s4,
-        "[1:35–2:15 | Troy] Naming XGBoost or TF-IDF doesn't explain semantics—meaning lives in "
-        "how representations constrain interpretation. Four semantic choices define ECOllateral: "
-        "First, dual provenance separates observed agency weather from synthetic modeled WUE targets "
-        "so users never confuse an observed-input scenario with metered facility validation. Second, "
-        "we enforce strict physical units—IT megawatts converted via PUE to on-site cooling MGD—and "
-        "we actually removed the air-cooled UI toggle because showing 0 MGD evaporative use risked "
-        "misleading users into thinking a site uses zero water. Third, we preserve zero-padded HUC8 "
-        "IDs and station flags while surfacing a real semantic loss we discovered: feeding monthly "
-        "median temperatures into a discontinuous tree distorts winter transitions around 0°C wet-bulb. "
-        "Fourth, our regulatory layer quotes state statutes verbatim without parsing legal caps or "
-        "implying compliance.",
+        "[1:35–2:15 | Troy] Naming an algorithm doesn't explain semantics—meaning lives in how "
+        "representations prevent misinterpretation. Four semantic choices anchor ECOllateral: "
+        "First, dual provenance keeps observed USGS/NOAA weather distinct from synthetic modeled "
+        "WUE targets so nobody mistakes real weather inputs for metered facility validation. "
+        "Second, capacity strictly means IT megawatts converted via PUE to on-site cooling MGD—and "
+        "we removed the air-cooled toggle from the web UI so 0 MGD evaporation isn't misread as "
+        "zero total water use. Third, preserving HUC8 IDs and monthly medians surfaced a real "
+        "semantic loss: evaluating discontinuous trees on monthly median temperatures distorts "
+        "winter freezing transitions. Fourth, quoting state statutes verbatim prevents legal "
+        "hallucination and never implies permit compliance.",
     )
 
     # =========================================================================
-    # SLIDE 5: EMBEDDED 44-SECOND DEMO VIDEO (2:15 - 3:05)
+    # SLIDE 5: DEMO VIDEO — CLEAN CINEMA FOCUS (2:15 - 3:05)
     # =========================================================================
     s5 = prs.slides.add_slide(blank)
-    _add_header(
+    _chrome(
         s5,
-        "4. Live Prototype Walkthrough (44-Second Demo)",
-        "Interactive Six-Hub Explorer — Zero Backend, Zero API Keys",
+        "Live prototype: six U.S. hubs, 2023 backtesting, verbatim statutes, and explicit refusals",
+        "Source: Static web explorer (src/web/index.html); plays offline in slide + accessible online with zero login.",
         5,
     )
 
-    # Main video frame on left
-    _add_rect(s5, 0.55, 1.20, 8.95, 5.15, fill=SLATE_DARK, line=TEAL, line_pt=1.5, rounded=False)
+    # Large crisp 16:9 embedded video (9.45" x 5.32") with clean thin border
+    _rect(s5, 0.65, 1.54, 9.53, 5.40, fill=INK, line=RULE, line_pt=1.0)
     s5.shapes.add_movie(
         str(DEMO_MP4),
-        Inches(0.62),
-        Inches(1.27),
-        width=Inches(8.81),
-        height=Inches(4.96),
+        Inches(0.69),
+        Inches(1.58),
+        width=Inches(9.45),
+        height=Inches(5.32),
         poster_frame_image=str(DEMO_POSTER),
         mime_type="video/mp4",
     )
 
-    # Right sidebar walkthrough checklist
-    _add_card(s5, 9.70, 1.20, 3.08, 5.15, "What You'll See (44s)", accent=TEAL)
-    _add_bullets(
+    # Minimal right-side index + backup links (no heavy card)
+    _text(
         s5,
-        9.84,
-        1.72,
-        2.80,
-        4.50,
-        [
-            ("0–6s:", "6 observed U.S. hubs; N. Virginia 40 MW Tower (Jul) = 0.422 MGD."),
-            ("6–13s:", "2023 Backtest tab: AI vs. unseen 2023 truth (12/12 in 90% band)."),
-            ("13–20s:", "Scale load to 100 MW & toggle Direct Evaporative."),
-            ("20–27s:", "Select Phoenix AZ → verbatim A.R.S. § 45-632 statute."),
-            ("27–33s:", "Click >50 km away → explicit refusal banner."),
-            ("33–39s:", "N. Virginia Jan → 2025/26 cold-snap cliff (0 MGD)."),
-            ("39–44s:", "Dual provenance warnings + RF/XGBoost benchmark."),
-        ],
-        size=10.6,
-        space_after=5,
-    )
-
-    # Bottom accessible fallback bar
-    _add_rect(s5, 0.55, 6.46, 12.23, 0.54, fill=TEAL_LIGHT, line=TEAL, line_pt=0.8, rounded=True)
-    _add_link_line(
-        s5,
-        0.72,
-        6.56,
-        6.2,
+        10.42,
+        1.58,
+        2.30,
         0.34,
-        "No-Login Web App: ",
-        "raw.githack.com/ScottLiu12/ECOllateral/main/src/web/index.html",
+        "44-SECOND WALKTHROUGH",
+        font=FONT_BODY,
+        size=10.5,
+        bold=True,
+        color=NAVY,
+    )
+    _text(
+        s5,
+        10.42,
+        1.98,
+        2.30,
+        3.15,
+        "0–6s   Six observed U.S. hubs\n"
+        "6–13s  Unseen 2023 backtest\n"
+        "13–20s 100 MW + Direct Evap\n"
+        "20–27s Phoenix AZ statute\n"
+        "27–33s >50 km refusal banner\n"
+        "33–39s Jan cold-snap cliff\n"
+        "39–44s Provenance & table",
+        font=FONT_BODY,
+        size=11.8,
+        color=BODY,
+        line_spacing=1.42,
+    )
+    _rect(s5, 10.42, 5.32, 2.25, 0.015, fill=RULE)
+    _link(
+        s5,
+        10.42,
+        5.48,
+        2.35,
+        0.50,
+        "Live App:\n",
+        "raw.githack.com/.../index.html",
         LIVE_DEMO_URL,
         size=10.5,
-        prefix_color=SLATE_DARK,
-        link_color=LINK_BLUE,
     )
-    _add_link_line(
+    _link(
         s5,
-        7.15,
-        6.56,
-        5.5,
-        0.34,
-        "Video Backup: ",
-        "github.com/ScottLiu12/ECOllateral/.../ecollateral-demo.mp4",
+        10.42,
+        6.18,
+        2.35,
+        0.50,
+        "Video Backup:\n",
+        "github.com/.../demo.mp4",
         VIDEO_URL,
         size=10.5,
-        prefix_color=SLATE_DARK,
-        link_color=LINK_BLUE,
     )
 
     _set_notes(
         s5,
-        "[2:15–3:05 | Shaun — PLAY EMBEDDED 44s VIDEO] Let's watch our 44-second walkthrough of "
-        "the live static web explorer. We start in Northern Virginia—40 MW cooling tower in July "
-        "estimates 0.422 MGD with its 90% range and physical limit. Switching to the 2023 Backtest "
-        "tab compares our 2019–2022 model against unseen 2023 ground truth. Next we scale to 100 MW, "
-        "switch to Direct Evaporative, click Phoenix Metro, and scroll to the verbatim Arizona "
-        "statute. Clicking more than 50 km from any USGS gauge triggers an explicit refusal banner. "
-        "Finally, switching Northern Virginia to January visually shows the 2025–2026 winter cold-snap "
-        "cliff at 0 MGD, followed by our dual-provenance warnings and benchmark table.",
+        "[2:15–3:05 | Shaun — CLICK PLAY ON VIDEO] Here is a 44-second walkthrough of the live "
+        "prototype. We open on Northern Virginia—40 MW cooling tower in July estimates 0.422 MGD "
+        "inside its physical limit. Switching to the 2023 Backtest tab compares AI predictions "
+        "against unseen 2023 ground truth. Next we scale to 100 MW, toggle Direct Evaporative, "
+        "select Phoenix Metro, and inspect the verbatim Arizona statute. Clicking over 50 km from "
+        "any gauge triggers an explicit refusal banner. Finally, Northern Virginia in January shows "
+        "the 2025–2026 winter cold-snap cliff at 0 MGD, followed by our dual-provenance warnings "
+        "and RF/XGBoost benchmark table.",
     )
 
     # =========================================================================
-    # SLIDE 6: EVALUATION RESULTS — WHAT WORKED (3:05 - 3:45)
+    # SLIDE 6: EVALUATION RESULTS — NATIVE EDITABLE COLUMN CHART + 3 SHARP NUMBERS (3:05 - 3:45)
     # =========================================================================
     s6 = prs.slides.add_slide(blank)
-    _add_header(
+    _chrome(
         s6,
-        "5. Evaluation Results",
-        "Strong In-Distribution Fit, Active Physics Clipping & Zero-Leak Grounding",
+        "Inside represented climates, 2023 MAE stays under 0.01 MGD—and physics clipping cuts real errors",
+        "Source: docs/a4/evidence/backtest-2023-by-hub.csv (n=504/tech), us-hubs-benchmark-summary.json, permit-retrieval-audit.json.",
         6,
     )
 
-    kpis = [
+    # Left: NATIVE EDITABLE PowerPoint Clustered Column Chart (2023 Held-Out MAE by Hub)
+    _text(
+        s6,
+        0.65,
+        1.54,
+        7.6,
+        0.34,
+        "2023 Held-Out Temporal Backtest MAE by Hub (MGD, lower is better; target < 0.05 MGD)",
+        font=FONT_BODY,
+        size=11.5,
+        bold=True,
+        color=INK,
+    )
+    chart_data = CategoryChartData()
+    chart_data.categories = [
+        "N. Virginia",
+        "C. Ohio",
+        "Des Moines*",
+        "Dallas-FW",
+        "Phoenix",
+        "Mid-Col.",
+    ]
+    chart_data.add_series("Cooling Tower (RF)", (0.0057, 0.0060, 0.0263, 0.0071, 0.0052, 0.0044))
+    chart_data.add_series("Direct Evap (XGB)", (0.0059, 0.0052, 0.0059, 0.0137, 0.0119, 0.0057))
+
+    chart_shape = s6.shapes.add_chart(
+        XL_CHART_TYPE.COLUMN_CLUSTERED,
+        Inches(0.58),
+        Inches(1.92),
+        Inches(7.75),
+        Inches(4.75),
+        chart_data,
+    )
+    chart = chart_shape.chart
+    chart.has_legend = True
+    chart.legend.position = XL_LEGEND_POSITION.TOP
+    chart.legend.include_in_layout = False
+    chart.legend.font.name = FONT_BODY
+    chart.legend.font.size = Pt(11)
+
+    plot = chart.plots[0]
+    plot.gap_width = 85
+    plot.overlap = -15
+    plot.series[0].format.fill.solid()
+    plot.series[0].format.fill.fore_color.rgb = NAVY
+    plot.series[1].format.fill.solid()
+    plot.series[1].format.fill.fore_color.rgb = STEEL
+
+    for s in plot.series:
+        s.has_data_labels = True
+        s.data_labels.show_value = True
+        s.data_labels.number_format = "0.000"
+        s.data_labels.font.name = FONT_BODY
+        s.data_labels.font.size = Pt(8.5)
+        s.data_labels.font.color.rgb = BODY
+        s.data_labels.position = XL_LABEL_POSITION.OUTSIDE_END
+
+    val_axis = chart.value_axis
+    val_axis.minimum_scale = 0.0
+    val_axis.maximum_scale = 0.032
+    val_axis.major_unit = 0.01
+    val_axis.tick_labels.number_format = "0.00"
+    val_axis.tick_labels.font.name = FONT_BODY
+    val_axis.tick_labels.font.size = Pt(10)
+    val_axis.has_major_gridlines = True
+    val_axis.major_gridlines.format.line.color.rgb = RULE
+
+    cat_axis = chart.category_axis
+    cat_axis.tick_labels.font.name = FONT_BODY
+    cat_axis.tick_labels.font.size = Pt(10.5)
+    cat_axis.format.line.color.rgb = RULE
+
+    _text(
+        s6,
+        0.65,
+        6.66,
+        7.6,
+        0.28,
+        "*Des Moines spike is driven entirely by February's sub-freezing transition (next slide). Pooled MAE: 0.0091 CT, 0.0080 DE.",
+        font=FONT_BODY,
+        size=9.8,
+        color=MUTED,
+    )
+
+    # Vertical hairline divider
+    _rect(s6, 8.58, 1.62, 0.015, 5.15, fill=RULE)
+
+    # Right: Three clean hairline-separated proof points (no boxes!)
+    stats = [
         (
-            "0.0091 / 0.0080",
-            "MGD 2023 Backtest MAE",
-            "CT (96.6% cov.) & DE (85.9% cov.); >98% below median baseline (<0.05 target)",
-            TEAL,
+            "55 / 452",
+            "DE test violations caught by physics",
+            "53 negative (<0 MGD) and 2 ceiling overshoots clipped on 2022 test rows, cutting XGBoost MAE from 0.0093 to 0.0090 MGD.",
         ),
         (
-            "55 / 452 (12.2%)",
-            "DE Test Violations Clipped",
-            "53 negative (<0) + 2 upper overshoots fixed by physics; cut MAE 0.0093→0.0090",
-            AMBER,
+            "6 / 6  (0 leaks)",
+            "Verbatim state statutes matched",
+            "100% top-1 exact statutory retrieval across all 6 hubs; 3/3 out-of-area HUC8 probes returned empty with warning.",
         ),
         (
-            "6 / 6 Exact, 0 Leaks",
-            "Verified State Statutes",
-            "100% top-1 verbatim match; 3/3 out-of-area HUCs returned empty + warning",
-            BLUE,
-        ),
-        (
-            "20/20 & 59/59 PASS",
-            "Contracts & CI Suite",
-            "Frozen F01–F20 contracts, R01/R03/R04 HTTP 422, Ruff + TypeScript clean",
-            TEAL,
+            "20/20  &  59/59",
+            "Contracts & CI checks passing",
+            "All frozen F01–F20 behavior contracts, R01/R03/R04 HTTP 422 guards, Ruff lint/format, and TypeScript checks pass.",
         ),
     ]
-    for i, (num, label, sub, col) in enumerate(kpis):
-        kx = 0.55 + i * 3.10
-        _add_rect(s6, kx, 1.20, 2.93, 1.48, fill=WHITE, line=BORDER, line_pt=0.8, rounded=True)
-        _add_rect(s6, kx + 0.01, 1.21, 2.91, 0.07, fill=col, line=None)
-        _add_text(s6, kx + 0.12, 1.32, 2.69, 0.42, num, size=18.5, bold=True, color=col)
-        _add_text(s6, kx + 0.12, 1.74, 2.69, 0.28, label, size=11, bold=True, color=SLATE_DARK)
-        _add_text(s6, kx + 0.12, 2.02, 2.69, 0.60, sub, size=9.6, color=SLATE_MUTED)
-
-    # Bottom Figure 2 (Backtest + LOHO)
-    _add_rect(s6, 0.55, 2.84, 12.23, 4.14, fill=WHITE, line=BORDER, line_pt=0.8, rounded=True)
-    s6.shapes.add_picture(
-        str(FIG_DIR / "fig2.png"), Inches(1.22), Inches(2.90), height=Inches(3.98)
-    )
+    for i, (big, sub, note) in enumerate(stats):
+        sy = 1.65 + i * 1.75
+        _text(s6, 8.85, sy, 3.85, 0.52, big, font=FONT_HEAD, size=26, bold=True, color=NAVY)
+        _text(s6, 8.85, sy + 0.52, 3.85, 0.30, sub, font=FONT_BODY, size=12.5, bold=True, color=INK)
+        _text(
+            s6,
+            8.85,
+            sy + 0.84,
+            3.85,
+            0.72,
+            note,
+            font=FONT_BODY,
+            size=11.0,
+            color=BODY,
+            line_spacing=1.18,
+        )
+        if i < 2:
+            _rect(s6, 8.85, sy + 1.62, 3.80, 0.012, fill=RULE)
 
     _set_notes(
         s6,
-        "[3:05–3:45 | Scott] Looking at the numbers: across 504 unseen 2023 test points per "
-        "technology, ECOllateral achieves 0.0091 MGD MAE for cooling towers and 0.0080 MGD for "
-        "direct evaporative—over 98% better than median baselines and far below our 0.05 MGD target. "
-        "Crucially, symbolic physics wasn't just cosmetic: raw XGBoost violated physical bounds on "
-        "55 of 452 direct-evaporative test rows—53 negative outputs and 2 upper-bound overshoots—and "
-        "clipping actively reduced MAE. Our verified state regulation store achieved 6/6 exact "
-        "verbatim matches with zero cross-jurisdiction leaks, and all 20 behavioral contracts and "
-        "59 automated CI tests pass. Yet look at panel (b) on the right: Leave-One-Hub-Out spatial "
-        "testing immediately exposed where our model breaks.",
+        "[3:05–3:45 | Scott] On our unseen 2023 backtest across 504 points per technology, pooled "
+        "MAE is 0.0091 MGD for cooling towers and 0.0080 MGD for direct evaporative—more than 98% "
+        "below median baselines and well under our 0.05 MGD contract target. Three checks confirm "
+        "our hybrid architecture earns its keep: symbolic bounds actively corrected 55 of 452 raw "
+        "XGBoost violations on 2022 test rows and lowered MAE; deterministic HUC8 filtering hit "
+        "6/6 exact verbatim statutes with zero cross-state leaks; and all 20 frozen contracts and "
+        "59 CI tests pass. Notice Des Moines's February spike on the left—which leads directly to "
+        "the failures we uncovered.",
     )
 
     # =========================================================================
-    # SLIDE 7: FAILURE DISCOVERY & HONEST ERROR ANALYSIS (3:45 - 4:25)
+    # SLIDE 7: FAILURE ANALYSIS — NATIVE EDITABLE LOHO CHART + 3 MECHANISMS (3:45 - 4:25)
     # =========================================================================
     s7 = prs.slides.add_slide(blank)
-    _add_header(
+    _chrome(
         s7,
-        "6. Critical Reflection & Error Analysis",
-        "High R² (>0.998) Hides Four Concrete Failure Modes",
+        "High R² (0.999) hides three boundary failures: desert shift, winter cliffs, and biased gauges",
+        "Source: docs/a4/evidence/leave-one-hub-out.csv, backtest-2023-by-capacity.csv, docs/a2/evidence/biased-donor-diagnostic.csv, docs/a3/red-team-log.md.",
         7,
     )
 
-    # Left visual: Figure 3 (Heteroscedasticity & Cold-Snap Cliff)
-    _add_rect(s7, 0.55, 1.22, 7.65, 5.72, fill=WHITE, line=BORDER, line_pt=0.8, rounded=True)
-    s7.shapes.add_picture(str(FIG_DIR / "fig3.png"), Inches(0.68), Inches(1.98), width=Inches(7.38))
-    _add_text(
+    # Left: NATIVE EDITABLE Horizontal Bar Chart of Leave-One-Hub-Out 90% Coverage (%)
+    _text(
         s7,
-        0.72,
-        1.32,
-        7.30,
-        0.58,
-        "Left: MAE grows 4.9× from 10→150 MW while split conformal uses a single constant radius.\n"
-        "Right: 2025 observed cold snaps in N. Virginia drop to 0 MGD across the T_wb < 0°C cliff.",
-        size=11.0,
+        0.65,
+        1.54,
+        7.5,
+        0.34,
+        "Leave-One-Hub-Out Unseen-Watershed 90% Interval Coverage (%) — Target = 90%",
+        font=FONT_BODY,
+        size=11.5,
         bold=True,
-        color=SLATE_MUTED,
+        color=INK,
     )
-    _add_text(
+    loho_data = CategoryChartData()
+    loho_data.categories = [
+        "Phoenix (AZ)",
+        "Des Moines (IA)",
+        "Dallas-FW (TX)",
+        "N. Virginia (VA)",
+        "C. Ohio (OH)",
+        "Mid-Col. (OR)",
+    ]
+    loho_data.add_series("Cooling Tower", (91.7, 81.0, 97.6, 90.5, 95.2, 100.0))
+    loho_data.add_series("Direct Evap", (66.7, 100.0, 86.9, 98.8, 100.0, 100.0))
+
+    c7_shape = s7.shapes.add_chart(
+        XL_CHART_TYPE.BAR_CLUSTERED,
+        Inches(0.58),
+        Inches(1.92),
+        Inches(7.70),
+        Inches(4.75),
+        loho_data,
+    )
+    c7 = c7_shape.chart
+    c7.has_legend = True
+    c7.legend.position = XL_LEGEND_POSITION.TOP
+    c7.legend.include_in_layout = False
+    c7.legend.font.name = FONT_BODY
+    c7.legend.font.size = Pt(11)
+
+    p7 = c7.plots[0]
+    p7.gap_width = 75
+    p7.overlap = -15
+    p7.series[0].format.fill.solid()
+    p7.series[0].format.fill.fore_color.rgb = NAVY
+    p7.series[1].format.fill.solid()
+    p7.series[1].format.fill.fore_color.rgb = STEEL
+
+    # Semantically highlight ONLY bars falling below the 90% conformal target in Rust
+    for series_idx, pt_idx in ((0, 1), (1, 0), (1, 2)):
+        pt = p7.series[series_idx].points[pt_idx]
+        pt.format.fill.solid()
+        pt.format.fill.fore_color.rgb = RUST
+
+    for s in p7.series:
+        s.has_data_labels = True
+        s.data_labels.show_value = True
+        s.data_labels.number_format = '0.0"%"'
+        s.data_labels.font.name = FONT_BODY
+        s.data_labels.font.size = Pt(8.5)
+        s.data_labels.font.bold = True
+        s.data_labels.font.color.rgb = WHITE
+        s.data_labels.position = XL_LABEL_POSITION.INSIDE_END
+
+    va7 = c7.value_axis
+    va7.minimum_scale = 50.0
+    va7.maximum_scale = 100.0
+    va7.major_unit = 10.0
+    va7.tick_labels.number_format = '0"%"'
+    va7.tick_labels.font.name = FONT_BODY
+    va7.tick_labels.font.size = Pt(10)
+    va7.has_major_gridlines = True
+    va7.major_gridlines.format.line.color.rgb = RULE
+
+    ca7 = c7.category_axis
+    ca7.tick_labels.font.name = FONT_BODY
+    ca7.tick_labels.font.size = Pt(10.5)
+    ca7.format.line.color.rgb = RULE
+
+    _text(
         s7,
-        0.72,
-        5.95,
-        7.30,
-        0.88,
-        "Key Insight: High R² mainly reflects linear load scaling (W ∝ MW). "
-        "Errors concentrate exactly at regime boundaries—extreme heat, sub-freezing transitions, "
-        "large capacities, and biased river gauges—where planners need accuracy most.",
-        size=11.3,
-        color=CRIMSON,
-        bold=True,
+        0.65,
+        6.66,
+        7.7,
+        0.28,
+        "Rust bars highlight below-90% coverage (Phoenix DE 66.7%, Des Moines CT 81.0%, Dallas DE 86.9%); trees fail outside training climates.",
+        font=FONT_BODY,
+        size=9.5,
+        color=RUST,
     )
 
-    # Right 4 failure callout cards
-    failures = [
+    # Vertical hairline divider
+    _rect(s7, 8.52, 1.62, 0.015, 5.15, fill=RULE)
+
+    # Right: 3 other verified failure mechanisms (clean rust-accented headlines, zero boxes)
+    fails = [
         (
-            "1. Desert Shift (LOHO: 66.7%)",
-            "Holding out Phoenix collapses DE 90% coverage from 86% → 66.7% (MAE 0.020 MGD); trees can't extrapolate outside climate hull.",
+            "Heteroscedastic capacity scaling",
+            "MAE grows 4.9× from 10 to 150 MW, yet split conformal uses one constant radius—over-covering 10 MW (98.6%) and under-covering 100–150 MW & 40 MW DE (63.9%).",
         ),
         (
-            "2. Capacity Heteroscedasticity",
-            "Constant conformal radius (±0.021 / ±0.018 MGD) over-covers 10 MW (98.6%) and under-covers 100–150 MW & 40 MW step (63.9%).",
+            "Sub-freezing economizer cliff",
+            "Evaluating monthly medians across T_wb ≈ 0°C caused Des Moines's Feb 2023 error (+0.594 MGD at 150 MW) and every NoVA/Ohio winter miss in 2025–2026 cold snaps.",
         ),
         (
-            "3. Freezing Economizer Cliff",
-            "Top-5 2023 CT errors all hit Des Moines Feb (+0.594 MGD at 150 MW); NoVA & Ohio miss exclusively in Jan/Feb/Dec 2025–26 cold snaps.",
-        ),
-        (
-            "4. Biased Donors & Open R02",
-            "Biased gauge drops spatial imputation to 60.3%; streamflow/PDSI carry <0.3% WUE importance; R02 warns on 10,000 MW instead of refusing.",
+            "Biased donors & open probe R02",
+            "A biased gauge drops spatial filling to 60.3% (fail vs. 95% target); streamflow/PDSI carry <0.3% WUE importance; R02 still warns on 10,000 MW instead of hard-refusing.",
         ),
     ]
-    for i, (ftitle, fbody) in enumerate(failures):
-        fy = 1.22 + i * 1.46
-        _add_card(s7, 8.38, fy, 4.40, 1.34, ftitle, accent=CRIMSON, bg=CRIMSON_LIGHT)
-        _add_text(s7, 8.54, fy + 0.50, 4.10, 0.78, fbody, size=10.5, color=SLATE_DARK)
+    for i, (ftitle, fdesc) in enumerate(fails):
+        fy = 1.68 + i * 1.72
+        _text(s7, 8.80, fy, 3.88, 0.36, ftitle, font=FONT_HEAD, size=13.5, bold=True, color=RUST)
+        _text(
+            s7,
+            8.80,
+            fy + 0.40,
+            3.88,
+            1.15,
+            fdesc,
+            font=FONT_BODY,
+            size=11.8,
+            color=BODY,
+            line_spacing=1.20,
+        )
+        if i < 2:
+            _rect(s7, 8.80, fy + 1.58, 3.85, 0.012, fill=RULE)
 
     _set_notes(
         s7,
-        "[3:45–4:25 | Troy] One of our biggest takeaways is that R-squared above 0.998 can be "
-        "deeply misleading—it mostly reflects linear scaling with facility megawatts. Digging into "
-        "residuals uncovered four real failure modes: First, in Leave-One-Hub-Out testing, holding "
-        "out Phoenix collapsed direct-evaporative coverage to 66.7% because trees cannot extrapolate "
-        "to an unseen desert climate. Second, a single additive conformal radius over-covers 10 MW "
-        "sites and under-covers 100–150 MW sites and a 40 MW split boundary. Third, evaluating "
-        "monthly median temperatures across the 0°C wet-bulb free-cooling cliff caused Des Moines's "
-        "February spike and every 2025–2026 winter miss in Northern Virginia and Ohio. Fourth, "
-        "biased donors drop spatial imputation to 60.3%, and red-team probe R02 showed 10,000 MW "
-        "still warns instead of refusing.",
+        "[3:45–4:25 | Troy] Global R-squared above 0.998 mostly reflects linear scaling with IT "
+        "megawatts—it hides real boundary failures. Look at our Leave-One-Hub-Out chart on the "
+        "left: when we train on five hubs and hold out Phoenix, direct-evaporative 90% coverage "
+        "collapses to 66.7% because trees cannot extrapolate to an unseen desert climate; holding "
+        "out Des Moines drops cooling towers to 81%. Three other failures stood out: one constant "
+        "conformal radius breaks down across 10 to 150 MW; monthly median temperatures distort the "
+        "0°C wet-bulb freezing cliff in Des Moines and Northern Virginia's 2025–2026 winters; and "
+        "biased donor gauges drop spatial imputation to 60.3%, while R02 still accepts 10,000 MW "
+        "with a warning instead of refusing.",
     )
 
     # =========================================================================
-    # SLIDE 8: LIMITATIONS, RISKS, SOCIAL IMPLICATIONS & FINAL CLAIM (4:25 - 5:00)
+    # SLIDE 8: LIMITATIONS, SOCIAL IMPACT & DEFENSIBLE FINAL CLAIM (4:25 - 5:00)
     # =========================================================================
     s8 = prs.slides.add_slide(blank)
-    _add_header(
+    _chrome(
         s8,
-        "7. Limitations, Social Impact & Final Claim",
-        "Responsible Boundaries, Community Impact & Next Steps",
+        "ECOllateral screens cooling demand—communities still need meters, equity checks, and human review",
+        "Source: docs/a3/risk-boundaries.md, docs/a3/system-card.md, docs/a4/paper.pdf (Sections 7–8).",
         8,
     )
 
-    # Left card: Limitations, Risks & Social Implications
-    _add_card(
-        s8, 0.55, 1.22, 5.95, 5.08, "Limitations, Risks & Social Implications", accent=CRIMSON
-    )
-    _add_bullets(
+    # Left column: Social Implications, Limitations & Risks (clean editorial typography)
+    _text(
         s8,
-        0.72,
-        1.76,
-        5.62,
-        4.45,
-        [
-            (
-                "No Private Utility Meters Yet:",
-                "ACM e-Energy WUE curves are physical models; real blowdown chemistry, cycles & partial load remain unverified.",
-            ),
-            (
-                "Component ≠ Regional Impact:",
-                "Cooling MGD excludes municipal supply, competing uses, return flows, grid water, and river ecological needs.",
-            ),
-            (
-                "Equity & Under-Monitored Basins:",
-                "Sparse rural gauges & small hot-drought slices (14 CT, 8 DE rows) mean underrepresented towns bear hidden underprediction risk.",
-            ),
-            (
-                "Privacy & Governance:",
-                "Current tool uses public data locally; any future private facility logs require consent, de-identification, auth & audit logs.",
-            ),
-            (
-                "Human Oversight Gate:",
-                "Mandatory domain review of units, extrapolation, station match & current permits before siting or legal use.",
-            ),
-        ],
-        size=11.6,
-        space_after=7,
-    )
-
-    # Right top: Defensible Final Claim
-    _add_card(s8, 6.75, 1.22, 6.03, 2.48, "Defensible Final Claim", accent=TEAL, bg=TEAL_LIGHT)
-    _add_text(
-        s8,
-        6.92,
-        1.72,
-        5.70,
-        1.88,
-        "ECOllateral demonstrates that a hybrid tree + latent-heat + split-conformal + pre-filtered "
-        "TF-IDF system estimates daily on-site cooling consumption with MAE < 0.01 MGD on held-out "
-        "2022–2023 weather-driven WUE curves (5–200 MW), clips physical violations (55/452 DE rows), "
-        "and retrieves verbatim state statutes with 0 cross-jurisdiction leaks.\n\n"
-        "Where the claim stops: it does NOT establish metered-facility accuracy, 90% coverage in "
-        "unseen desert climates or freezing transitions, municipal water adequacy, or legal compliance.",
-        size=11.2,
-        color=SLATE_DARK,
-    )
-
-    # Right bottom: Evidence-Motivated Next Steps
-    _add_card(s8, 6.75, 3.84, 6.03, 2.46, "Evidence-Motivated Next Steps", accent=BLUE)
-    _add_bullets(
-        s8,
-        6.92,
-        4.34,
-        5.70,
-        1.88,
-        [
-            (
-                "Metered Grouped Holdouts:",
-                "Partner for daily metered facility logs + facility IDs.",
-            ),
-            ("Adaptive Conformal (CQR):", "Predict WUE (L/kWh) × MW to fix heteroscedasticity."),
-            ("Daily-Before-Monthly:", "Score daily weather before aggregating (no freeze cliff)."),
-            ("Close R02 & Water Balance:", "Hard HTTP 422 caps + municipal supply/return flows."),
-        ],
-        size=10.8,
-        space_after=4,
-    )
-
-    # Bottom Q&A + Links Strip (light teal card so PowerPoint hyperlinks have crisp contrast)
-    _add_rect(s8, 0.55, 6.45, 12.23, 0.56, fill=TEAL_LIGHT, line=TEAL, line_pt=1.0, rounded=True)
-    _add_text(
-        s8,
-        0.75,
-        6.57,
-        3.2,
+        0.65,
+        1.62,
+        5.75,
         0.34,
-        "Thank you! Questions?",
-        size=13,
+        "LIMITATIONS, RISKS & SOCIAL IMPLICATIONS",
+        font=FONT_BODY,
+        size=11,
         bold=True,
-        color=TEAL,
+        color=RUST,
     )
-    _add_link_line(
+    impacts = [
+        (
+            "No private meters yet:",
+            "Published WUE curves are weather-driven models; real blowdown chemistry, cycles of concentration, and partial loads remain unverified.",
+        ),
+        (
+            "Equity & rural basins:",
+            "Under-monitored watersheds and tiny hot-drought slices (14 CT, 8 DE test rows) leave smaller communities exposed to hidden underprediction.",
+        ),
+        (
+            "Scope honesty:",
+            "Daily on-site cooling MGD excludes municipal supply, competing users, return flows, grid water, and ecological instream needs.",
+        ),
+        (
+            "Privacy & governance:",
+            "Local-only prototype with no auth or audit log; any future private utility data require consent, de-identification, and mandatory human review.",
+        ),
+    ]
+    for i, (lead, text_body) in enumerate(impacts):
+        iy = 2.04 + i * 1.02
+        _lead_para(
+            s8, 0.65, iy, 5.75, 0.96, lead, text_body, size=12.4, lead_color=INK, body_color=BODY
+        )
+
+    # Right column top: Pure editorial pull-quote (thin left navy rule on pure white, zero box fill)
+    _text(
         s8,
-        4.05,
-        6.58,
-        4.1,
+        6.85,
+        1.62,
+        5.80,
+        0.34,
+        "DEFENSIBLE FINAL CLAIM",
+        font=FONT_BODY,
+        size=11,
+        bold=True,
+        color=NAVY,
+    )
+    _rect(s8, 6.85, 2.04, 0.05, 2.08, fill=NAVY)
+    _text(
+        s8,
+        7.08,
+        2.06,
+        5.55,
+        2.04,
+        "ECOllateral achieves MAE < 0.01 MGD on held-out 2022–2023 weather-driven WUE curves (5–200 MW), clips physical violations (55/452 DE rows), and quotes verified state statutes with 0 leaks.\n\nWhere it stops: does NOT prove metered site accuracy, 90% coverage in unseen desert/freezing regimes, municipal water adequacy, or legal compliance.",
+        font=FONT_BODY,
+        size=12.2,
+        color=INK,
+        line_spacing=1.22,
+    )
+
+    # Right column bottom: 4 crisp evidence-driven next steps
+    _text(
+        s8,
+        6.85,
+        4.46,
+        5.80,
         0.32,
+        "NEXT STEPS DRIVEN BY OUR FAILURES",
+        font=FONT_BODY,
+        size=11,
+        bold=True,
+        color=NAVY,
+    )
+    _text(
+        s8,
+        6.85,
+        4.84,
+        5.80,
+        1.40,
+        "1.  Acquire permissioned metered facility logs for whole-facility holdouts\n"
+        "2.  Predict WUE (L/kWh) × MW or use CQR to fix capacity heteroscedasticity\n"
+        "3.  Score daily weather before monthly aggregation to remove the 0°C cliff\n"
+        "4.  Add hard HTTP 422 domain refusals (R02) and municipal water balances",
+        font=FONT_BODY,
+        size=11.8,
+        color=BODY,
+        line_spacing=1.32,
+    )
+
+    # Subtle bottom link line above source footer
+    _rect(s8, 0.65, 6.38, 12.03, 0.50, fill=NAVY_SOFT)
+    _text(
+        s8, 0.85, 6.49, 2.8, 0.30, "Thank you — Q&A", font=FONT_HEAD, size=13, bold=True, color=NAVY
+    )
+    _link(
+        s8,
+        3.85,
+        6.50,
+        4.1,
+        0.30,
         "GitHub: ",
         "github.com/ScottLiu12/ECOllateral",
         GITHUB_URL,
-        size=10.5,
-        prefix_color=SLATE_DARK,
-        link_color=LINK_BLUE,
+        size=10.8,
     )
-    _add_link_line(
+    _link(
         s8,
-        8.30,
-        6.58,
+        8.15,
+        6.50,
         4.4,
-        0.32,
+        0.30,
         "Live Demo: ",
         "raw.githack.com/.../src/web/index.html",
         LIVE_DEMO_URL,
-        size=10.5,
-        prefix_color=SLATE_DARK,
-        link_color=LINK_BLUE,
+        size=10.8,
     )
 
     _set_notes(
         s8,
-        "[4:25–5:00 | Scott] Socially, transparent screening tools empower communities and town "
-        "planners to ask sharper questions about new data center proposals—but only if we stay "
-        "rigorously honest about limits. Under-monitored rural basins risk underprediction, cooling "
-        "consumption alone is not a watershed water balance, and any future private utility logs "
-        "require strict privacy governance and human oversight. So our defensible final claim is "
-        "modest and evidence-backed: ECOllateral achieves sub-0.01 MGD MAE on weather-driven WUE "
-        "curves inside represented climates, catches physical violations, and grounds state statutes "
-        "with zero leaks—while stopping clearly short of metered site accuracy or legal approval. "
-        "Next steps directly target every failure we found: metered facility holdouts, CQR intervals, "
-        "daily-before-monthly aggregation, and hard domain refusals. Thank you—happy to take your question!",
+        "[4:25–5:00 | Scott] Socially, open screening tools empower towns and planners to ask "
+        "sharper questions about new data centers—only if we stay honest about where evidence "
+        "ends. Under-monitored rural basins face hidden underprediction risk, cooling consumption "
+        "is not a full municipal water balance, and any future private utility logs require strict "
+        "privacy governance and human review. Our defensible claim is therefore deliberately "
+        "scoped: sub-0.01 MGD MAE on weather-driven WUE curves within 5–200 MW and represented "
+        "climates, active physical clipping, and zero-leak verbatim state statutes—stopping clearly "
+        "before metered site accuracy or legal approval. Every next step directly fixes a failure "
+        "we documented. Thank you—we'd love to take your question!",
     )
 
     OUT_PPTX.parent.mkdir(parents=True, exist_ok=True)
@@ -1058,7 +1161,7 @@ def build_presentation() -> None:
     prs.save(str(OUT_PPTX))
     shutil.copyfile(OUT_PPTX, DOC_PPTX)
     size_mb = OUT_PPTX.stat().st_size / (1024 * 1024)
-    print(f"Saved 8-slide 16:9 presentation to {OUT_PPTX} ({size_mb:.2f} MB)")
+    print(f"Saved editorial 8-slide 16:9 presentation to {OUT_PPTX} ({size_mb:.2f} MB)")
 
 
 if __name__ == "__main__":
